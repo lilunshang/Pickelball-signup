@@ -666,7 +666,7 @@ const app = { idToken: '', params: {}, init: null, src: '', friend: null, view: 
 // v4.35：開啟計時 — 手機端各段花多久（從網頁開始載入算起，毫秒），開完頁後在背景回報一次（不擋畫面）
 //   伺服器 init 回傳 perf＝1 才回報（指令碼屬性 PERF_LOG＝off 可關閉）；送出類動作（報名、取消…）也回報來回時間
 // ================================================================
-const APP_VER = '4.43';
+const APP_VER = '4.44';
 const PERF = { t: {}, srv: {}, first: '', tok: 0, hop: 0, on: false };
 function pmark(k) { try { if (!(k in PERF.t)) PERF.t[k] = Math.round(performance.now()); } catch (e) { /* 計時失敗不影響功能 */ } }
 function perfSend(item, x) {
@@ -1435,6 +1435,7 @@ function mergeMine(opt, prev) {
   (opt.classes || []).forEach((c) => { const o = idx['c:' + c.id]; if (o) { c.mine = o.mine || ''; if (o.mineBy) c.mineBy = o.mineBy; } else c.mine = c.mine || ''; });
   (opt.gatherings || []).forEach((g) => { const o = idx['g:' + g.id]; if (o) { g.mine = o.mine || ''; g.mineCourt = o.mineCourt || ''; if (o.mineBy) g.mineBy = o.mineBy; } else { g.mine = g.mine || ''; g.mineCourt = g.mineCourt || ''; } });
   if (opt.credit === null || opt.credit === undefined) opt.credit = prev && prev.credit ? prev.credit : 0;
+  if (!opt.coupons) opt.coupons = prev && prev.coupons ? prev.coupons : []; // v4.44：折價券（快照沒有個人資料）
   return opt;
 }
 
@@ -1512,6 +1513,14 @@ function allSignupItems() {
 function venueById(id) { return ((signupState.data || {}).venues || []).find((v) => v.id === id) || null; }
 function regionOfVenue(v) { return (v && v.region) || '其他地區'; }
 /** 某據點某分頁的項目（依時間排序） */
+/** v4.44：報名成功用掉折價券 → 手機上的清單先扣掉（下次開報名頁會再跟伺服器對一次） */
+function dropCoupons(it, k) {
+  if (!signupState.data || !signupState.data.coupons) return;
+  const list = signupState.data.coupons;
+  for (let i = 0; i < list.length && k > 0; i++) {
+    if (!list[i].venueId || list[i].venueId === it.venueId) { list.splice(i, 1); i--; k--; }
+  }
+}
 function itemsAt(venueId, tab) {
   const d = signupState.data || {};
   const list = tab === 'gathering' ? (d.gatherings || []) : (d.classes || []).filter((c) => !!c.single === (tab === 'single'));
@@ -2375,12 +2384,18 @@ function openConfirm(it, court, payload, pv) {
   // v4.0：課程抵用金（付款人＝本人；確認畫面可取消勾選）
   const bal = signupState.data ? Number(signupState.data.credit) || 0 : 0; // v4.4：球敘也能折抵
   let useCredit = bal > 0;
-  const sumEl = el('div', { class: 'sum', text: money(fee * n) });
+  // v4.44：簽到折價券（這個據點的球敘自動折抵，一人一張、先用快到期的；先折價券、再抵用金）
+  const cpDay = String(it.day || it.dateKey || it.sortKey || '').slice(0, 10);
+  const cpFaces = it.kind === '球敘' && signupState.data ? (signupState.data.coupons || []).filter((c) => (!c.venueId || c.venueId === it.venueId) && (!c.exp || !/^\d{4}-\d{2}-\d{2}$/.test(cpDay) || cpDay <= c.exp)).map((c) => c.face).slice(0, n) : [];
+  const cpSum = cpFaces.reduce((a, f) => a + Math.min(Number(f) || 0, fee), 0);
+  const sumEl = el('div', { class: 'sum', text: money(Math.max(0, fee * n - cpSum)) });
   paySum = () => {
     const rkFee = rk ? rkActive() * rk.fee : 0;
-    sumEl.textContent = money(Math.max(0, fee * n + rkFee - (useCredit ? Math.min(bal, fee * n + rkFee) : 0)));
+    const base = Math.max(0, fee * n - cpSum) + rkFee;
+    sumEl.textContent = money(Math.max(0, base - (useCredit ? Math.min(bal, base) : 0)));
   };
   if (fee && n) list.appendChild(el('div', { class: 'plan' }, [el('div', { class: 'note', text: '應繳' + (it.kind === '課程' && it.preopen ? '首堂' : '') + (multi ? '（' + n + ' 人）' : '') }), sumEl]));
+  if (fee && n && cpSum > 0) list.appendChild(el('div', { class: 'note', style: 'padding:6px 0', text: '🎟 折價券已自動折抵 ' + money(cpSum) + (cpFaces.length > 1 ? '（' + cpFaces.length + ' 張）' : '') + '，原價 ' + money(fee * n) }));
   if (fee && n && bal > 0) {
     const cb = el('input', { type: 'checkbox' });
     cb.checked = true;
@@ -2467,6 +2482,7 @@ function signupDone(it, court, d) {
     if (x.rackets && (x.racketFree || it.kind === '課程')) lines.push('🏓 借球拍：已登記（免費，上課時在現場領取）'); // v4.39
     else if (x.rackets) lines.push('租球拍 ' + x.rackets + ' 支（' + money(x.racketFee) + '，已含在應繳）'); // v4.3
     if (x.credit) lines.push('已用先前已付款項折抵 ' + money(x.credit));
+    if (x.couponUsed) { lines.push('🎟 已用折價券折抵 ' + money(x.couponUsed)); dropCoupons(it, 1); } // v4.44
     if (x.creditUsed) lines.push('已用課程抵用金折抵 ' + money(x.creditUsed)); // v4.0
     if (x.creditUsed && signupState.data) signupState.data.credit = Math.max(0, (Number(signupState.data.credit) || 0) - x.creditUsed);
     if (x.amount > 0) {
@@ -2497,6 +2513,8 @@ function signupDone(it, court, d) {
     else lines.push('－ ' + name + '：未報名（' + x.note + '）');
   });
   // v4.4：抵用金折抵合計（球敘多人報名時依勾選順序折抵）
+  const couponSum = results.reduce((a, x) => a + (x.couponUsed || 0), 0); // v4.44
+  if (couponSum) { lines.push('', '🎟 已用折價券折抵 ' + money(couponSum)); dropCoupons(it, results.filter((x) => x.couponUsed).length); }
   const creditSum = results.reduce((a, x) => a + (x.creditUsed || 0), 0);
   if (creditSum) {
     lines.push('', '已用課程抵用金折抵 ' + money(creditSum));
@@ -2566,8 +2584,11 @@ function renderMy(d, stale) {
   // v4.0：課程抵用金餘額、取消原因選項
   app.cancelWhy = d.cancelWhy || [];
   const cr = $('myCredit');
-  cr.textContent = d.credit > 0 ? '課程抵用金餘額 ' + money(d.credit) + '\n報名課程或球敘時自動折抵，不設到期日；想退現請點「聯絡客服」。' : '';
-  cr.classList.toggle('hidden', !(d.credit > 0));
+  // v4.44：折價券（簽到後送的；報名同一個據點的球敘自動折抵）
+  const cps = d.coupons || [];
+  const cpText = cps.length ? '🎟 折價券 ' + cps.length + ' 張\n' + cps.map((c) => '・' + money(c.face) + (c.venue ? '｜' + c.venue + ' 球敘' : '') + (c.until ? '｜' + c.until + ' 以前的場次' : '')).join('\n') + '\n報名時自動折抵，每場用一張。' : '';
+  cr.textContent = [d.credit > 0 ? '課程抵用金餘額 ' + money(d.credit) + '\n報名課程或球敘時自動折抵，不設到期日；想退現請點「聯絡客服」。' : '', cpText].filter(Boolean).join('\n\n');
+  cr.classList.toggle('hidden', !(d.credit > 0) && !cps.length);
   if (!shown.length) {
     list.appendChild(el('div', { class: 'empty', text: myState.filter === 'all' ? '目前沒有進行中的報名' : personName(myState.filter) + '目前沒有進行中的報名' }));
     list.appendChild(el('button', { class: 'ghost', type: 'button', style: 'margin-top:12px', text: '去報名', onclick: () => {
