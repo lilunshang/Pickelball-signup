@@ -205,6 +205,10 @@
   .vcard .vl span { flex: 1 1 auto; }
   .vcard .vl a { flex: 0 0 auto; color: var(--green); font-weight: 700; text-decoration: none; border: 1px solid var(--green); border-radius: 999px; padding: 1px 10px; font-size: 12px; }
   .tabs button .n { font-size: 12px; font-weight: 600; margin-left: 5px; opacity: .75; }
+  .tabs .xtab.on { background: var(--green); color: #fff; } /* v4.50：自訂分頁 */
+  .tabs.many { overflow-x: auto; grid-auto-columns: minmax(76px, 1fr); scrollbar-width: none; }
+  .tabs.many::-webkit-scrollbar { display: none; }
+  .tabs button.hidden { display: none; }
   .tabs button:disabled { opacity: .35; }
   /* v4.31：報名首頁「即將成班」、據點行事曆、據點資訊收合 */
   .soon-h { display: flex; justify-content: space-between; align-items: baseline; margin: 2px 2px 2px; }
@@ -1375,7 +1379,10 @@ const signupState = { tab: 'class', data: null, region: '', venue: '', time: '',
 /** v4.0：報名頁分頁（class 課程／single 專項課／gathering 球敘） */
 function tabOf(v) { return v === 'class' || v === 'single' ? v : 'all'; } // v4.31：預設「全部」（選單帶的 tab=gathering 也是）
 function signupTitle() { const v = signupState.venue && venueById(signupState.venue); return v ? v.name : '報名'; } // v4.11
-function oneWho() { return signupState.tab !== 'gathering'; } // 課程、專項課一次一位
+function oneWho() { // 課程、專項課一次一位
+  if (isCatTab(signupState.tab)) return !itemsAt(signupState.venue, signupState.tab).every((x) => x.kind === '球敘'); // v4.50：自訂分頁只有球敘才可複選
+  return signupState.tab !== 'gathering';
+}
 
 async function openSignup(tab) {
   // v4.31（業主 11/14）：報名頁先看「即將成班」→ 選據點 → 據點行事曆，預設「全部」（選單帶的 tab=gathering 也一樣）
@@ -1496,6 +1503,7 @@ async function reloadSignup() {
 function reopenSignup() { return reloadSignup(); }
 
 function itemsOfTab() {
+  if (isCatTab(signupState.tab)) return itemsAt(signupState.venue, signupState.tab); // v4.50
   if (signupState.tab === 'gathering') return itemsAt(signupState.venue, 'gathering');
   return itemsAt(signupState.venue, signupState.tab === 'single' ? 'single' : 'class'); // v4.11：只看目前據點
 }
@@ -1521,17 +1529,31 @@ function dropCoupons(it, k) {
     if (!list[i].venueId || list[i].venueId === it.venueId) { list.splice(i, 1); i--; k--; }
   }
 }
+// v4.50（11/26）：自訂報名分頁（0_報名分類，例：陪練）— 分頁 key 'x:分類ID'；有分類的活動只在那個分頁，不在原本的 期制課／專項課／球敘
+function isCatTab(tab) { return String(tab || '').indexOf('x:') === 0; }
+function tabOfItem(it) { return it && it.catId ? 'x:' + it.catId : kindOf(it); }
+function catOf(tab) { return ((signupState.data || {}).cats || []).find((c) => 'x:' + c.id === tab) || null; }
+function tabLabel(k) { if (isCatTab(k)) { const c = catOf(k); return c ? c.name : ((allSignupItems().find((x) => 'x:' + x.catId === k) || {}).cat || '其他'); } return TAB_LABEL[k]; }
+/** 這個據點有的自訂分頁（依 0_報名分類 排序；快照沒有分類清單時依出現順序） */
+function catTabsAt(venueId) {
+  const have = [];
+  allSignupItems().forEach((it) => { if (it.catId && it.venueId === venueId && have.indexOf('x:' + it.catId) < 0) have.push('x:' + it.catId); });
+  const order = ((signupState.data || {}).cats || []).map((c) => 'x:' + c.id);
+  return have.sort((a, b) => (order.indexOf(a) < 0 ? 999 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 999 : order.indexOf(b)));
+}
+function tabsAt(venueId) { return TAB_ORDER.concat(catTabsAt(venueId)); }
 function itemsAt(venueId, tab) {
   const d = signupState.data || {};
-  const list = tab === 'gathering' ? (d.gatherings || []) : (d.classes || []).filter((c) => !!c.single === (tab === 'single'));
+  const list = isCatTab(tab) ? allSignupItems().filter((it) => 'x:' + it.catId === tab)
+    : (tab === 'gathering' ? (d.gatherings || []) : (d.classes || []).filter((c) => !!c.single === (tab === 'single'))).filter((it) => !it.catId);
   return list.filter((it) => it.venueId === venueId).slice().sort((a, b) => (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0));
 }
 function countsAt(venueId) {
   const c = {};
-  TAB_ORDER.forEach((k) => (c[k] = itemsAt(venueId, k).length));
+  tabsAt(venueId).forEach((k) => (c[k] = itemsAt(venueId, k).length));
   return c;
 }
-function countsText(c) { return TAB_ORDER.filter((k) => c[k]).map((k) => TAB_LABEL[k] + ' ' + c[k]).join('・'); }
+function countsText(c) { return Object.keys(c).filter((k) => k !== 'all' && c[k]).map((k) => tabLabel(k) + ' ' + c[k]).join('・'); }
 function shareOf(it) { return { kind: it.kind, id: it.id, title: it.title, when: it.timeLabel || it.when, venue: it.venue }; }
 /** 「11/7（六） 08:00–10:00」→ 日期、時間 */
 function splitWhen(w) {
@@ -1666,7 +1688,7 @@ function renderSoon(list, nextTitle) {
 function renderVenueCal() {
   const box = $('venueCal');
   box.innerHTML = '';
-  const tabs = signupState.tab === 'all' ? TAB_ORDER : [signupState.tab];
+  const tabs = signupState.tab === 'all' ? tabsAt(signupState.venue) : [signupState.tab]; // v4.50：含自訂分頁
   const items = [];
   tabs.forEach((k) => itemsAt(signupState.venue, k).forEach((it) => { if (dateOf(it)) items.push(it); }));
   if (!items.length) { signupState.day = ''; return; }
@@ -1717,7 +1739,7 @@ function renderVenueCal() {
 /** 全部分頁：期制課、專項課、球敘依日期排在一起；籌備中的期制課（還沒有日期）放最後 */
 function renderAllList() {
   const list = $('signupList');
-  const all = TAB_ORDER.reduce((a, k) => a.concat(itemsAt(signupState.venue, k)), []);
+  const all = tabsAt(signupState.venue).reduce((a, k) => a.concat(itemsAt(signupState.venue, k)), []); // v4.50：含自訂分頁
   const dated = byDay(all.filter((x) => dateOf(x))).sort((a, b) => (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0));
   const undated = signupState.day ? [] : all.filter((x) => !dateOf(x));
   if (!dated.length && !undated.length) return list.appendChild(el('div', { class: 'empty', text: signupState.day ? '這天沒有課程或球敘' : '這個據點目前沒有開放報名的課程或球敘' }));
@@ -1738,6 +1760,37 @@ function renderAllList() {
   });
   if (undated.length) {
     list.appendChild(el('h2', { class: 'sec', text: '期制課（成班後通知開課日）' }));
+    undated.forEach((it) => list.appendChild(classCourtCard(it)));
+  }
+}
+
+/** v4.50：自訂分頁（例：陪練）— 依日期排；可混合專項課／期制課／球敘，卡片標出種類 */
+function renderCatList(tab) {
+  const list = $('signupList');
+  const cat = catOf(tab);
+  let items = itemsAt(signupState.venue, tab);
+  if (signupState.only) {
+    const one = items.find((x) => x.id === signupState.only);
+    if (one && kindOf(one) === 'gathering') return renderGatherCourts(one, items.length > 1); // 球敘：選球面
+    if (one) { if (items.length > 1) onlyBack(list, '這個據點的全部「' + tabLabel(tab) + '」'); items = [one]; }
+  }
+  if (cat && cat.desc && !signupState.only) list.appendChild(el('div', { class: 'note', style: 'margin:0 2px 10px', text: cat.desc }));
+  const dated = byDay(items.filter((x) => dateOf(x)));
+  const undated = signupState.day ? [] : items.filter((x) => !dateOf(x));
+  if (!dated.length && !undated.length) return list.appendChild(el('div', { class: 'empty', text: signupState.day ? '這天沒有「' + tabLabel(tab) + '」' : '這個據點目前沒有開放報名的「' + tabLabel(tab) + '」' }));
+  const mixed = new Set(items.map(kindOf)).size > 1;
+  if (dated.some((x) => kindOf(x) === 'single')) list.appendChild(el('div', { class: 'note', style: 'margin:0 2px 10px', text: '報名後依已付款人數決定是否開課（成班人數寫在每張卡片上）；成班決定前可以在「我的報名」取消，已付款轉為課程抵用金。' }));
+  let day = '';
+  dated.forEach((it) => {
+    const k = dateOf(it);
+    if (k !== day) { day = k; list.appendChild(el('h2', { class: 'sec', text: ymdText(k) })); }
+    const kind = kindOf(it);
+    const card = kind === 'gathering' ? gatherCard(it) : kind === 'single' ? singleCard(it) : classCourtCard(it);
+    if (mixed) card.insertBefore(el('div', { class: 'kind ' + kind, text: TAB_LABEL[kind] }), card.firstChild);
+    list.appendChild(card);
+  });
+  if (undated.length) {
+    list.appendChild(el('h2', { class: 'sec', text: '成班後通知開課日' }));
     undated.forEach((it) => list.appendChild(classCourtCard(it)));
   }
 }
@@ -1809,11 +1862,12 @@ function renderSignup() {
   // ③ 據點頁
   renderVenueCard(venueById(signupState.venue));
   const c = countsAt(signupState.venue);
-  c.all = TAB_ORDER.reduce((t, k) => t + c[k], 0);
-  // v4.31：全部分頁點了某一筆（選擇球面、分享連結）→ 切到那一筆的分頁
-  if (signupState.tab === 'all' && signupState.only) {
+  const xt = catTabsAt(signupState.venue); // v4.50：自訂分頁
+  c.all = Object.keys(c).reduce((t, k) => t + c[k], 0);
+  // v4.31：全部分頁點了某一筆（選擇球面、分享連結）→ 切到那一筆的分頁；v4.50：那一筆在自訂分頁 → 切過去
+  if (signupState.only) {
     const it = allSignupItems().find((x) => x.id === signupState.only);
-    if (it) signupState.tab = kindOf(it);
+    if (it && (signupState.tab === 'all' || itemsAt(signupState.venue, signupState.tab).indexOf(it) < 0)) signupState.tab = tabOfItem(it);
   }
   if (!c[signupState.tab]) signupState.tab = 'all';
   [['all', 'tabAll'], ['class', 'tabClass'], ['single', 'tabSingle'], ['gathering', 'tabGather']].forEach(([k, id]) => {
@@ -1823,9 +1877,20 @@ function renderSignup() {
     b.innerHTML = '';
     b.appendChild(document.createTextNode(TAB_LABEL[k]));
     b.appendChild(el('span', { class: 'n', text: String(c[k]) }));
+    b.classList.toggle('hidden', !!xt.length && !c[k] && k !== 'all'); // v4.50：分頁多時，沒有活動的原本分頁先收起來
   });
+  const tbar = $('signupTabs');
+  tbar.querySelectorAll('.xtab').forEach((b) => b.remove());
+  xt.forEach((k) => {
+    const b = el('button', { type: 'button', class: 'xtab' + (signupState.tab === k ? ' on' : ''), onclick: () => { signupState.tab = k; signupState.only = ''; renderSignup(); } });
+    b.appendChild(document.createTextNode(tabLabel(k)));
+    b.appendChild(el('span', { class: 'n', text: String(c[k]) }));
+    tbar.appendChild(b);
+  });
+  tbar.classList.toggle('many', tbar.querySelectorAll('button:not(.hidden)').length > 4);
   renderWhoBar();
   if (!signupState.only) renderVenueCal(); // v4.31：據點行事曆
+  if (isCatTab(signupState.tab)) return renderCatList(signupState.tab); // v4.50
   if (signupState.tab === 'all') return renderAllList();
   if (signupState.tab === 'single') return renderSingleTab();
   if (signupState.tab === 'class') return renderClassList();
