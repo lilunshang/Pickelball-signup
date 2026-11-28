@@ -670,7 +670,7 @@ const app = { idToken: '', params: {}, init: null, src: '', friend: null, view: 
 // v4.35：開啟計時 — 手機端各段花多久（從網頁開始載入算起，毫秒），開完頁後在背景回報一次（不擋畫面）
 //   伺服器 init 回傳 perf＝1 才回報（指令碼屬性 PERF_LOG＝off 可關閉）；送出類動作（報名、取消…）也回報來回時間
 // ================================================================
-const APP_VER = '4.44';
+const APP_VER = '4.51';
 const PERF = { t: {}, srv: {}, first: '', tok: 0, hop: 0, on: false };
 function pmark(k) { try { if (!(k in PERF.t)) PERF.t[k] = Math.round(performance.now()); } catch (e) { /* 計時失敗不影響功能 */ } }
 function perfSend(item, x) {
@@ -773,7 +773,9 @@ function singleRuleLines(rule, credit) {
     ['👥', [tx('每堂 '), mk(rule.min + ' 人成班'), tx('、' + rule.max + ' 人額滿')]],
     ['⏰', [tx('上課前 '), mk(rule.days + ' 天 ' + rule.time), tx(' 依「已付款」人數決定是否開課（' + rule.max + ' 人付清提早成班）')]],
     ['🏓', [tx('上課當天 '), mk(rule.min + '–' + small + ' 人'), tx('：教練指導 1 小時，第 2 小時為練球時間；'), mk((small + 1) + ' 人以上'), tx('：教練指導完整 2 小時')]],
-    ['↩️', '成班前可自己取消（已付款轉課程抵用金）；未成班可改報其他堂、轉抵用金或退款。成班後不退費，可請客服換人上課。'],
+    ['↩️', '成班前可自己取消（已付款轉課程抵用金）；未成班可改報其他堂、轉抵用金或退款。成班後不能取消、不退費。'],
+    ['📅', [tx('請假：成班後、上課前 '), mk('24 小時以前'), tx('可在「我的報名」請假，保留一次補課（60 天內，由客服安排同程度、有空位的課）。')]], // v4.51
+    ['⚠️', '不足 24 小時不受理一般請假，不退費也不補課；突發意外或急症請聯繫官方 LINE，審核通過補一張球敘券。無故缺席視同已上課。'],
     credit > 0 ? ['💰', [tx('你有課程抵用金 '), mk(money(credit)), tx('，報名時自動折抵。')]] : null,
   ];
 }
@@ -2451,7 +2453,7 @@ function openConfirm(it, court, payload, pv) {
   let useCredit = bal > 0;
   // v4.44：簽到折價券（這個據點的球敘自動折抵，一人一張、先用快到期的；先折價券、再抵用金）
   const cpDay = String(it.day || it.dateKey || it.sortKey || '').slice(0, 10);
-  const cpFaces = it.kind === '球敘' && signupState.data ? (signupState.data.coupons || []).filter((c) => (!c.venueId || c.venueId === it.venueId) && (!c.exp || !/^\d{4}-\d{2}-\d{2}$/.test(cpDay) || cpDay <= c.exp)).map((c) => c.face).slice(0, n) : [];
+  const cpFaces = it.kind === '球敘' && signupState.data ? (signupState.data.coupons || []).filter((c) => (!c.venueId || c.venueId === it.venueId) && (!c.exp || !/^\d{4}-\d{2}-\d{2}$/.test(cpDay) || cpDay <= c.exp)).map((c) => (c.game ? fee : c.face)).slice(0, n) : []; // v4.51：球敘券＝整場球敘費
   const cpSum = cpFaces.reduce((a, f) => a + Math.min(Number(f) || 0, fee), 0);
   const sumEl = el('div', { class: 'sum', text: money(Math.max(0, fee * n - cpSum)) });
   paySum = () => {
@@ -2460,7 +2462,7 @@ function openConfirm(it, court, payload, pv) {
     sumEl.textContent = money(Math.max(0, base - (useCredit ? Math.min(bal, base) : 0)));
   };
   if (fee && n) list.appendChild(el('div', { class: 'plan' }, [el('div', { class: 'note', text: '應繳' + (it.kind === '課程' && it.preopen ? '首堂' : '') + (multi ? '（' + n + ' 人）' : '') }), sumEl]));
-  if (fee && n && cpSum > 0) list.appendChild(el('div', { class: 'note', style: 'padding:6px 0', text: '🎟 折價券已自動折抵 ' + money(cpSum) + (cpFaces.length > 1 ? '（' + cpFaces.length + ' 張）' : '') + '，原價 ' + money(fee * n) }));
+  if (fee && n && cpSum > 0) list.appendChild(el('div', { class: 'note', style: 'padding:6px 0', text: '🎟 折價券／球敘券已自動折抵 ' + money(cpSum) + (cpFaces.length > 1 ? '（' + cpFaces.length + ' 張）' : '') + '，原價 ' + money(fee * n) }));
   if (fee && n && bal > 0) {
     const cb = el('input', { type: 'checkbox' });
     cb.checked = true;
@@ -2468,7 +2470,13 @@ function openConfirm(it, court, payload, pv) {
     list.appendChild(el('label', { class: 'cf-credit' }, [cb, el('span', { text: '使用課程抵用金折抵（餘額 ' + money(bal) + '）' })]));
     paySum();
   }
-  if (it.single) list.appendChild(el('div', { class: 'note', style: 'margin-top:8px;white-space:pre-line', text: (it.formed ? '這堂已確定開課。' : '這堂 ' + (it.decideText || '上課前 3 天') + ' 決定是否開課。') + '專項課沒有請假與補課。' }));
+  if (it.single) list.appendChild(el('div', { class: 'note', style: 'margin-top:8px;white-space:pre-line', text: it.formed ? '這堂已確定開課。' : '這堂 ' + (it.decideText || '上課前 3 天') + ' 決定是否開課。' }));
+  // v4.51：專項課要勾選同意請假規則才能送出
+  let agreeCb = null;
+  if (it.single && go.length) {
+    agreeCb = el('input', { type: 'checkbox' });
+    list.appendChild(el('label', { class: 'cf-credit', style: 'margin-top:8px' }, [agreeCb, el('span', { text: '我已了解並同意上方的上課方式與請假規則' })]));
+  }
   if (go.length && !n) list.appendChild(el('div', { class: 'note', style: 'margin-top:6px', text: '候補中暫不需付款，遞補時會通知。' }));
   const btn = $('btnConfirm');
   btn.disabled = !go.length;
@@ -2486,6 +2494,8 @@ function openConfirm(it, court, payload, pv) {
     $('cf_phone').value = '';
   }
   btn.onclick = async () => {
+    if (agreeCb && !agreeCb.checked) { toast('請先勾選同意請假規則'); return agreeCb.focus(); } // v4.51
+    if (agreeCb) payload.agreeLeave = true;
     if (pv.needPhone) {
       const phone = normalizePhone($('cf_phone').value);
       if (!phoneOk(phone)) { phoneField.classList.add('invalid'); return $('cf_phone').focus(); }
@@ -2651,9 +2661,14 @@ function renderMy(d, stale) {
   const cr = $('myCredit');
   // v4.44：折價券（簽到後送的；報名同一個據點的球敘自動折抵）
   const cps = d.coupons || [];
-  const cpText = cps.length ? '🎟 折價券 ' + cps.length + ' 張\n' + cps.map((c) => '・' + money(c.face) + (c.venue ? '｜' + c.venue + ' 球敘' : '') + (c.until ? '｜' + c.until + ' 以前的場次' : '')).join('\n') + '\n報名時自動折抵，每場用一張。' : '';
+  const cpText = cps.length ? '🎟 折價券／球敘券 ' + cps.length + ' 張\n' + cps.map((c) => '・' + (c.game ? '球敘券（免費一場球敘）' : money(c.face)) + (c.venue ? '｜' + c.venue + ' 球敘' : '') + (c.until ? '｜' + c.until + ' 以前的場次' : '')).join('\n') + '\n報名時自動折抵，每場用一張。' : ''; // v4.51
   cr.textContent = [d.credit > 0 ? '課程抵用金餘額 ' + money(d.credit) + '\n報名課程或球敘時自動折抵，不設到期日；想退現請點「聯絡客服」。' : '', cpText].filter(Boolean).join('\n\n');
   cr.classList.toggle('hidden', !(d.credit > 0) && !cps.length);
+  // v4.51：待補課（請假那堂已過、客服還沒排補課）
+  const mkp = (d.makeupPending || []).filter((x) => myState.filter === 'all' || ((x.who && x.who.id) || myId()) === myState.filter);
+  if (mkp.length) {
+    list.appendChild(el('div', { class: 'banner warn', style: 'white-space:pre-line;margin-bottom:10px', text: '📌 待補課 ' + mkp.length + ' 堂\n' + mkp.map((x) => '・' + (x.who && !x.who.self ? '【' + x.who.name + '】' : '') + x.when + ' ' + x.title + (x.until ? '｜補課期限 ' + x.until : '')).join('\n') + '\n客服會幫你安排同程度的課；有方便的時間可以點「聯絡客服」告訴我們。' }));
+  }
   if (!shown.length) {
     list.appendChild(el('div', { class: 'empty', text: myState.filter === 'all' ? '目前沒有進行中的報名' : personName(myState.filter) + '目前沒有進行中的報名' }));
     list.appendChild(el('button', { class: 'ghost', type: 'button', style: 'margin-top:12px', text: '去報名', onclick: () => {
@@ -2843,7 +2858,7 @@ function myCard(it, hours) {
   if (it.classStatus === '籌備中' && it.status === '已報名') extra = el('div', { class: 'note', style: 'margin-top:4px', text: '滿 ' + it.minSize + ' 人（已付首堂）成班，成班確認後通知開課日期與尾款。' });
   // v4.0：專項課
   if (it.single && it.status === '已報名') {
-    const t = it.formed ? '已成班。成班後不退費；不能來可以點「聯絡客服」換人上課。'
+    const t = it.formed ? '已成班。成班後不能取消、不退費；上課前 24 小時以前可請假，保留一次補課。'
       : '目前已付 ' + (it.paidCount || 0) + '／' + it.minSize + ' 人' + (it.need > 0 ? '（還差 ' + it.need + ' 人）' : '') + '；' + (it.decideText || '上課前 3 天') + ' 決定是否開課。';
     extra = el('div', { class: 'note', style: 'margin-top:4px;white-space:pre-line', text: t + (it.coachName ? '\n教練 ' + it.coachName : '') + (it.canCancel && it.cancelNote ? '\n' + it.cancelNote + '。' : '') });
     if (payWarn && it.deadline) extra.appendChild(el('div', { class: 'note warn', text: '付款期限 ' + it.deadline + (it.release ? '；' + it.release + ' 前仍未付款，名額將取消' : '') }));
@@ -2904,7 +2919,8 @@ function leaveBlock(it, hours) {
     box.appendChild(el('div', { class: 'sh', text: '近期沒有可請假的堂次' }));
     return box;
   }
-  box.appendChild(el('div', { class: 'sh', text: '近期上課・請假（上課前 ' + hours + ' 小時以前；之後請聯絡客服）' }));
+  hours = it.leaveHours || hours; // v4.51：專項課 24 小時
+  box.appendChild(el('div', { class: 'sh', text: it.single ? '請假（上課前 ' + hours + ' 小時以前，保留一次補課）' : '近期上課・請假（上課前 ' + hours + ' 小時以前；之後請聯絡客服）' }));
   const all = leaveOpen[it.signupId];
   it.sessions.slice(0, all ? undefined : LEAVE_SHOW).forEach((x) => box.appendChild(leaveRow(x, hours)));
   if (!all && it.sessions.length > LEAVE_SHOW) {
@@ -2927,10 +2943,11 @@ function leaveAction(x, hours, page) {
     b.addEventListener('click', () => doLeaveCancel(b, x, page));
     return { right: b, note: null };
   }
+  hours = x.hours || hours; // v4.51
   if (x.late || x.full) {
     return {
-      right: el('span', { class: 'note', text: '請聯絡客服' }),
-      note: el('div', { class: 'note warn', text: x.late ? '上課前 ' + hours + ' 小時內無法在 LINE 請假' : '本期請假已達上限' }),
+      right: el('span', { class: 'note', text: x.full ? '不能請假' : '請聯絡客服' }),
+      note: el('div', { class: 'note warn', text: x.late ? (x.single ? '上課前 ' + hours + ' 小時內不受理一般請假；突發意外或急症請聯繫官方 LINE' : '上課前 ' + hours + ' 小時內無法在 LINE 請假') : '本期請假已達上限，沒來會直接扣堂' }),
     };
   }
   const b = el('button', { class: 'act danger', type: 'button', text: '請假' });
@@ -2975,11 +2992,11 @@ function afterLeave(page, r, okText, warn) {
 }
 
 async function doLeave(btn, x, page) {
-  if (!armed(btn, '確定請假？')) return;
+  if (!armed(btn, x.single ? '確定請假？（保留一次補課）' : '確定請假？')) return;
   const forId = x.who && !x.who.self ? x.who.id : ''; // v3.7：替家人請假
   const r = await send(btn, { action: 'leave', submissionId: newId(), sessionId: x.sessionId, forId: forId, page: page }, '送出中…');
   if (!r.ok) return banner(LEAVE_PAGES[page].banner, r.message, true);
-  afterLeave(page, r, '已請假：' + (forId ? '【' + x.who.name + '】' : '') + x.when);
+  afterLeave(page, r, '已請假：' + (forId ? '【' + x.who.name + '】' : '') + x.when + (x.single ? '\n已保留一次補課，客服會協助安排同程度的課' : ''), !!x.single);
 }
 
 async function doLeaveCancel(btn, x, page) {
