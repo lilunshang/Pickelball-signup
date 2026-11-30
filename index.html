@@ -1228,7 +1228,7 @@ function openFamilyForm(member, back, opts) {
   const isNew = !member;
   const m = member || {};
   if (isNew && family().length >= (app.init.familyMax || 5)) {
-    return showDone('家人已達上限', '每位最多建立 ' + (app.init.familyMax || 5) + ' 位家人，需要更多請點「聯絡客服」。', { icon: '!', wait: true });
+    return showDone('家人已達上限', '每位最多建立 ' + (app.init.familyMax || 5) + ' 位家人，需要更多請在聊天室留言給客服。', { icon: '!', wait: true });
   }
   document.querySelectorAll('#viewFamily [data-field]').forEach((x) => x.classList.remove('invalid'));
   const rels = app.init.relations || ['子女', '其他家人'];
@@ -2690,12 +2690,12 @@ function renderMy(d, stale) {
   // v4.44：折價券（簽到後送的；報名同一個據點的球敘自動折抵）
   const cps = d.coupons || [];
   const cpText = cps.length ? '🎟 折價券／球敘券 ' + cps.length + ' 張\n' + cps.map((c) => '・' + (c.game ? '球敘券（免費一場球敘）' : money(c.face)) + (c.venue ? '｜' + c.venue + ' 球敘' : '') + (c.until ? '｜' + c.until + ' 以前的場次' : '')).join('\n') + '\n報名時自動折抵，每場用一張。' : ''; // v4.51
-  cr.textContent = [d.credit > 0 ? '課程抵用金餘額 ' + money(d.credit) + '\n報名課程或球敘時自動折抵，不設到期日；想退現請點「聯絡客服」。' : '', cpText].filter(Boolean).join('\n\n');
+  cr.textContent = [d.credit > 0 ? '課程抵用金餘額 ' + money(d.credit) + '\n報名課程或球敘時自動折抵，不設到期日；想退現請在聊天室留言給客服。' : '', cpText].filter(Boolean).join('\n\n');
   cr.classList.toggle('hidden', !(d.credit > 0) && !cps.length);
   // v4.51：待補課（請假那堂已過、客服還沒排補課）
   const mkp = (d.makeupPending || []).filter((x) => myState.filter === 'all' || ((x.who && x.who.id) || myId()) === myState.filter);
   if (mkp.length) {
-    list.appendChild(el('div', { class: 'banner warn', style: 'white-space:pre-line;margin-bottom:10px', text: '📌 待補課 ' + mkp.length + ' 堂\n' + mkp.map((x) => '・' + (x.who && !x.who.self ? '【' + x.who.name + '】' : '') + x.when + ' ' + x.title + (x.until ? '｜補課期限 ' + x.until : '')).join('\n') + '\n客服會幫你安排同程度的課；有方便的時間可以點「聯絡客服」告訴我們。' }));
+    list.appendChild(el('div', { class: 'banner warn', style: 'white-space:pre-line;margin-bottom:10px', text: '📌 待補課 ' + mkp.length + ' 堂\n' + mkp.map((x) => '・' + (x.who && !x.who.self ? '【' + x.who.name + '】' : '') + x.when + ' ' + x.title + (x.until ? '｜補課期限 ' + x.until : '')).join('\n') + '\n客服會幫你安排同程度的課；有方便的時間可以在聊天室留言給客服告訴我們。' }));
   }
   if (!shown.length) {
     list.appendChild(el('div', { class: 'empty', text: myState.filter === 'all' ? '目前沒有進行中的報名' : personName(myState.filter) + '目前沒有進行中的報名' }));
@@ -2792,7 +2792,7 @@ function lessonsCard(box, info, title) {
     el('span', { class: 'badge' + (info.lessons <= 1 ? ' warn' : ''), text: '剩餘 ' + info.lessons + ' 堂' }),
   ]);
   const rows = [head];
-  if (info.lessons <= 1 && info.hasLessons) rows.push(el('div', { class: 'note warn', style: 'margin-top:4px', text: '堂數快用完了，想續課請點「聯絡客服」。' }));
+  if (info.lessons <= 1 && info.hasLessons) rows.push(el('div', { class: 'note warn', style: 'margin-top:4px', text: '堂數快用完了，想續課請在聊天室留言給客服。' }));
   if (info.makeups && info.makeups.length) {
     rows.push(el('div', { class: 's', style: 'margin-top:8px', text: '待補課 ' + info.makeups.length + ' 堂（請假未補）' }));
     info.makeups.forEach((m) => {
@@ -2801,7 +2801,7 @@ function lessonsCard(box, info, title) {
         el('div', { class: 'note' + (m.soon ? ' warn' : ''), text: '補課期限 ' + m.deadline + (m.daysLeft <= 0 ? '（今天到期）' : '（剩 ' + m.daysLeft + ' 天）') }),
       ]));
     });
-    rows.push(el('div', { class: 'note', style: 'margin-top:6px', text: '要安排補課請點「聯絡客服」，客服會幫你找時間。' }));
+    rows.push(el('div', { class: 'note', style: 'margin-top:6px', text: '要安排補課請在聊天室留言給客服，客服會幫你找時間。' }));
   }
   box.appendChild(el('div', { class: 'item' }, rows));
 }
@@ -2822,7 +2822,7 @@ function makeupCard(it) {
     notes.push(it.formed ? '這堂已確定開課。' : (it.decideText || '上課前 3 天') + ' 決定是否開課；如果沒開成，補課會取消，原本的請假會再幫你安排。');
     if (it.coachName) notes.push('教練 ' + it.coachName);
   }
-  notes.push('想換補課時間請點「聯絡客服」。');
+  notes.push('想換補課時間請在聊天室留言給客服。');
   return el('div', { class: 'item' }, [
     el('div', { class: 't' }, [whoTag(it.who), el('span', { text: it.title }), statusBadge(it)]),
     el('div', { class: 's', text: it.when }),
@@ -3105,7 +3105,7 @@ function courseCard(it, hours) {
   upcoming.forEach((x) => box.appendChild(courseRow(x, it.who, hours)));
   if (!it.sessions.length) box.appendChild(el('div', { class: 'sh', text: '課表尚未排定' }));
   rows.push(box);
-  if (upcoming.some((x) => x.canLeave)) rows.push(el('div', { class: 'note', style: 'margin-top:8px', text: '請在上課前 ' + hours + ' 小時以前請假；之後請點「聯絡客服」。' }));
+  if (upcoming.some((x) => x.canLeave)) rows.push(el('div', { class: 'note', style: 'margin-top:8px', text: '請在上課前 ' + hours + ' 小時以前請假；之後請在聊天室留言給客服。' }));
   return el('div', { class: 'item' }, rows);
 }
 
