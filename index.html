@@ -324,6 +324,12 @@
   .sg-filter { margin-bottom: 8px; }
   .sg-filter .chip { padding: 5px 12px; font-size: 13px; }
   .sg-filter .lab { font-size: 12px; color: var(--muted); font-weight: 600; margin: 0 0 4px 2px; }
+  .pay-opts { display: flex; flex-direction: column; gap: 8px; padding: 10px 0; border-top: 1px solid #edf1ef; } /* v4.52 */
+  .pay-opt { display: flex; gap: 10px; align-items: flex-start; border: 2px solid var(--line); border-radius: 10px; padding: 10px 12px; min-height: 44px; box-sizing: border-box; }
+  .pay-opt.on { border-color: var(--green); background: var(--green-light); }
+  .pay-opt input { accent-color: var(--green); width: 18px; height: 18px; margin: 2px 0 0; flex: 0 0 auto; }
+  .pay-opt > span { display: flex; flex-direction: column; gap: 2px; }
+  .cash-note { margin-top: 6px; background: var(--gold-bg); color: #5c3c0b; border-radius: 8px; padding: 8px 10px; font-size: 14px; }
   .cf-credit { display: flex; gap: 8px; align-items: center; font-size: 14px; padding: 10px 0; border-top: 1px solid #edf1ef; }
   .cf-credit input { accent-color: var(--green); width: 18px; height: 18px; margin: 0; flex: 0 0 auto; }
   /* v4.3：租球拍支數 */
@@ -1568,6 +1574,7 @@ function splitWhen(w) {
 // v4.31（業主 11/14）：報名首頁「即將成班」、據點行事曆、全部分頁
 // ================================================================
 const SOON_DAYS = 3; // 成班決定／成團檢查在 3 天內
+const JOIN_GATHER = false; // v4.52（11/30 業主）：球敘一律不判斷成團 →「已成團，歡迎加入」不列球敘
 const WD_TEXT = '一二三四五六日';
 function kindOf(it) { return it.kind === '球敘' ? 'gathering' : it.single ? 'single' : 'class'; }
 /** 這一筆在哪一天（期制課籌備中沒有日期 → ''） */
@@ -1620,6 +1627,7 @@ function joinItems() {
     const n = courseCount(c);
     out.push({ it: c, kind: c.single ? 'single' : 'class', have: n, cap: c.limit || 0 });
   });
+  if (!JOIN_GATHER) return out.sort((a, b) => (a.it.sortKey < b.it.sortKey ? -1 : a.it.sortKey > b.it.sortKey ? 1 : 0)); // v4.52：球敘不判斷成團、不放這一列
   (d.gatherings || []).forEach((g) => {
     const s = gatherSeats(g);
     if (s.full) return;
@@ -1984,6 +1992,7 @@ function gatherMineBadge(g) {
 function gatherFeeLine(g) {
   const parts = [g.fee ? money(g.fee) + '／人' : '免費'];
   if ((g.courts || []).length) parts.push(g.courts.length + ' 面');
+  if (g.cashOk) parts.push('可現場付現金'); // v4.52
   if (g.racket && g.racket.on) parts.push('可租球拍 ' + money(g.racket.fee) + '／支');
   else if (g.hostSeat === 0 && /自由|無場主/.test(g.typeLabel || '')) parts.push('自備球拍');
   return parts.join('・');
@@ -2022,7 +2031,7 @@ function renderGatherCourts(g, hasOthers) {
   list.appendChild(el('div', { class: 'item gcard ghead' }, [
     el('div', { class: 'gt' }, [el('span', { class: 'tm', text: g.timeLabel || g.when }), gatherMineBadge(g)]),
     el('div', { class: 's' }, [document.createTextNode(typeName + (g.title && g.title !== typeName ? '・' + g.title : '')), gatherLevelBadge(g)]),
-    el('div', { class: 'm', text: gatherFeeLine(g) + '・先付款' }),
+    el('div', { class: 'm', text: gatherFeeLine(g) + (g.cashOk ? '' : '・先付款') }), // v4.52
     g.typeDesc ? el('div', { class: 'note', style: 'margin-top:6px;white-space:pre-line', text: g.typeDesc }) : null,
     el('div', { class: 'foot' }, [
       el('span', { class: 'seat' + (s.full ? ' full' : ''), text: s.full ? '已額滿（可候補）' : '已報名 ' + s.count + (s.seats ? '／' + s.seats : '') }),
@@ -2463,6 +2472,22 @@ function openConfirm(it, court, payload, pv) {
   };
   if (fee && n) list.appendChild(el('div', { class: 'plan' }, [el('div', { class: 'note', text: '應繳' + (it.kind === '課程' && it.preopen ? '首堂' : '') + (multi ? '（' + n + ' 人）' : '') }), sumEl]));
   if (fee && n && cpSum > 0) list.appendChild(el('div', { class: 'note', style: 'padding:6px 0', text: '🎟 折價券／球敘券已自動折抵 ' + money(cpSum) + (cpFaces.length > 1 ? '（' + cpFaces.length + ' 張）' : '') + '，原價 ' + money(fee * n) }));
+  // v4.52：有場主的球敘可選現場付現金（預設線上轉帳）
+  let payCash = false;
+  if (it.kind === '球敘' && (pv.cashOk || it.cashOk) && n) {
+    const opt = (cash, title, desc) => {
+      const rb = el('input', { type: 'radio', name: 'cfPay' });
+      rb.checked = cash === payCash;
+      rb.addEventListener('change', () => { payCash = cash; boxes.forEach((b) => b.lab.classList.toggle('on', b.cash === payCash)); });
+      const lab = el('label', { class: 'pay-opt' + (rb.checked ? ' on' : '') }, [rb, el('span', {}, [el('b', { text: title }), el('span', { class: 'note', text: desc })])]);
+      return { lab: lab, cash: cash };
+    };
+    const boxes = [
+      opt(false, '線上轉帳', '報名後依付款期限轉帳；開始前 6 小時仍未付，名額會取消。'),
+      opt(true, '現場付現金', '當天把費用交給場主。名額直接保留，不會因未付款被取消。'),
+    ];
+    list.appendChild(el('div', { class: 'pay-opts' }, [el('div', { style: 'font-weight:700', text: '付款方式' })].concat(boxes.map((b) => b.lab)).concat([el('div', { class: 'note warn', text: '選現場付現金，不能來請在開始前到「我的報名」取消，把名額讓給其他球友。' })])));
+  }
   if (fee && n && bal > 0) {
     const cb = el('input', { type: 'checkbox' });
     cb.checked = true;
@@ -2502,6 +2527,7 @@ function openConfirm(it, court, payload, pv) {
       payload.phone = phone;
     }
     if (bal > 0) payload.useCredit = useCredit; // v4.0
+    if (payCash) payload.payCash = true; else delete payload.payCash; // v4.52
     if (rk) payload.rackets = Object.assign({}, rkWant); // v4.3
     const r = await send(btn, payload, '送出中…');
     if (!r.ok) {
@@ -2542,7 +2568,7 @@ function signupDone(it, court, d) {
   delete app.mem.courses; delete app.mem['g:today']; // v3.10：報名後這兩頁下次開啟時背景更新
   const myBtn = { label: '查看我的報名', fn: () => route('my') };
   // v4.19：這次報名有應繳 → 完成頁多「我已轉帳・回報付款」（只勾這次的報名）
-  const payIds = results.filter((x) => x.status === '已報名' && x.amount > 0).map((x) => x.signupId || (results.length === 1 ? d.signupId : '')).filter(Boolean);
+  const payIds = results.filter((x) => x.status === '已報名' && x.amount > 0 && !x.cash) // v4.52：現場付現金不顯示回報付款.map((x) => x.signupId || (results.length === 1 ? d.signupId : '')).filter(Boolean);
   const payFn = payIds.length && d.my ? () => openPay(payIds, d.my) : null;
   const done = results.filter((x) => x.status);
   const share = { kind: it.kind, id: it.id, title: it.title, when: it.timeLabel || it.when, venue: it.venue };
@@ -2560,7 +2586,8 @@ function signupDone(it, court, d) {
     if (x.couponUsed) { lines.push('🎟 已用折價券折抵 ' + money(x.couponUsed)); dropCoupons(it, 1); } // v4.44
     if (x.creditUsed) lines.push('已用課程抵用金折抵 ' + money(x.creditUsed)); // v4.0
     if (x.creditUsed && signupState.data) signupState.data.credit = Math.max(0, (Number(signupState.data.credit) || 0) - x.creditUsed);
-    if (x.amount > 0) {
+    if (x.amount > 0 && x.cash) lines.push('', '付款：現場付現金 ' + money(x.amount), '當天請把現金交給場主（建議準備零錢）。名額已保留，不需要轉帳。'); // v4.52
+    else if (x.amount > 0) {
       lines.push('');
       lines.push((x.kind === '首堂' ? '首堂費用 ' : '應繳 ') + money(x.amount) + (x.deadline ? '，請於 ' + x.deadline + ' 前完成付款。' : '。') + releaseText(x.release));
       if (app.init.paymentInfo) lines.push(app.init.paymentInfo);
@@ -2595,7 +2622,8 @@ function signupDone(it, court, d) {
     lines.push('', '已用課程抵用金折抵 ' + money(creditSum));
     if (signupState.data) signupState.data.credit = Math.max(0, (Number(signupState.data.credit) || 0) - creditSum);
   }
-  if (total > 0) {
+  if (total > 0 && d.cash) lines.push('', '合計 ' + money(total) + '：現場付現金，當天交給場主。'); // v4.52
+  else if (total > 0) {
     lines.push('');
     lines.push('合計應繳 ' + money(total) + (deadline ? '，請於 ' + deadline + ' 前完成付款。' : '。') + releaseText(release));
     if (app.init.paymentInfo) lines.push(app.init.paymentInfo);
@@ -2814,6 +2842,7 @@ function myCard(it, hours) {
     else if (!it.due) payText = '免費';
     else if (it.payReport) payText = '已回報付款・待確認'; // v4.19：待確認也算已付，所以先判斷
     else if (it.paid >= it.due) payText = '已繳清';
+    else if (it.cash) payText = '現場付現金 ' + money(it.due - it.paid); // v4.52：不算逾期、不催
     else { payText = '未繳 ' + money(it.due - it.paid); payWarn = true; }
   } else if (it.status === '保留中') {
     payText = '已付 ' + money(it.paid) + '（保留）';
@@ -2824,6 +2853,13 @@ function myCard(it, hours) {
   if (payWarn) actions.push(el('button', { class: 'act', type: 'button', text: '我已付款', onclick: () => openPay(it.signupId) })); // v4.19
   if (it.type === '球敘' && it.status === '已報名') {
     actions.push(el('button', { class: 'act alt', type: 'button', text: '成員／輪轉／積分', onclick: () => openGathering(it.id) }));
+  }
+  // v4.52：有場主的球敘可以改付款方式（還沒付清、開始前）
+  const unpaidG = it.type === '球敘' && (it.status === '候補' || (it.status === '已報名' && it.due > it.paid && !it.payReport));
+  if (unpaidG && it.cashOk && (it.cash || it.status === '候補' || payWarn)) {
+    const b = el('button', { class: 'act alt', type: 'button', text: it.cash ? '改成線上轉帳' : '改成現場付現金' });
+    b.addEventListener('click', () => doPayChoice(b, it, !it.cash));
+    actions.push(b);
   }
   // v3.7：分享報名連結（已開課的課程朋友報不了，不顯示）
   const today = new Date().toLocaleDateString('sv-SE');
@@ -2864,6 +2900,7 @@ function myCard(it, hours) {
     if (payWarn && it.deadline) extra.appendChild(el('div', { class: 'note warn', text: '付款期限 ' + it.deadline + (it.release ? '；' + it.release + ' 前仍未付款，名額將取消' : '') }));
   }
   if (it.single && it.status === '保留中') extra = el('div', { class: 'note', style: 'margin-top:4px', text: '這一堂未成班。' + (it.choice ? '目前選擇：' + it.choice : '尚未選擇（3 天內未選擇會自動轉為課程抵用金）') });
+  if (it.cash && it.status !== '保留中' && it.due > it.paid) extra = el('div', { class: 'cash-note', text: it.status === '候補' ? '付款方式：現場付現金（遞補後當天交給場主）' : '💵 現場付現金 ' + money(it.due - it.paid) + '・當天交給場主' }); // v4.52
   if (it.payReport) extra = el('div', {}, [extra, el('div', { class: 'note', style: 'margin-top:4px', text: '已回報 ' + it.payReport.date + ' 轉帳（末五碼 ' + it.payReport.last5 + '），等待營運對帳。' })]); // v4.19
   if (it.gatherHold) extra = el('div', { class: 'note', style: 'margin-top:4px', text: (it.unformedGather ? '這場球敘報名人數不足，未能成團。' : '這場球敘取消了。') + '請選擇改報其他球敘、轉課程抵用金或退款（3 天內未選擇會自動轉為抵用金）。' }); // v4.8
   // v4.3：球敘 — 已付款可取消時說明抵用金；租球拍支數
@@ -3090,6 +3127,15 @@ function courseRow(x, who, hours) {
     ]),
     act ? act.right : badge,
   ]);
+}
+
+/** v4.52：改付款方式（現場付現金 ⇄ 線上轉帳） */
+async function doPayChoice(btn, it, cash) {
+  if (!cash && !armed(btn, '確定改？逾期未付會取消')) return; // 按兩下確認（和取消報名同一套）
+  const r = await send(btn, { action: 'payChoice', submissionId: newId(), signupId: it.signupId, cash: cash }, '儲存中…');
+  if (!r.ok) return banner('myBanner', r.message, true);
+  if (r.data.my) { savePage('my', r.data.my); renderMy(r.data.my, false); } else await openMy(true);
+  banner('myBanner', (it.who && !it.who.self ? '【' + it.who.name + '】' : '') + it.title + '：' + (cash ? '已改成現場付現金，當天把費用交給場主就好。' : '已改成線上轉帳' + (r.data.deadline ? '，請於 ' + r.data.deadline + ' 前完成付款。' : '。')));
 }
 
 /** v4.39：課程借球拍 — 借／不借 直接切換 */
