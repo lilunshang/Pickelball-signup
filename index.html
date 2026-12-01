@@ -676,7 +676,7 @@ const app = { idToken: '', params: {}, init: null, src: '', friend: null, view: 
 // v4.35：開啟計時 — 手機端各段花多久（從網頁開始載入算起，毫秒），開完頁後在背景回報一次（不擋畫面）
 //   伺服器 init 回傳 perf＝1 才回報（指令碼屬性 PERF_LOG＝off 可關閉）；送出類動作（報名、取消…）也回報來回時間
 // ================================================================
-const APP_VER = '4.56';
+const APP_VER = '4.58';
 const PERF = { t: {}, srv: {}, first: '', tok: 0, hop: 0, on: false };
 function pmark(k) { try { if (!(k in PERF.t)) PERF.t[k] = Math.round(performance.now()); } catch (e) { /* 計時失敗不影響功能 */ } }
 function perfSend(item, x) {
@@ -1256,22 +1256,52 @@ function openFamilyForm(member, back, opts) {
   $('f_consent').checked = false;
   $('f_consentField').classList.toggle('hidden', !isNew);
   $('btnFamilyRemove').classList.toggle('hidden', isNew);
-  $('btnFamily').textContent = famState.back === 'signup' ? '儲存並回到報名' : '儲存';
+  // v4.58：幫某一場加報時，存好直接到確認畫面（以前回到報名頁還要再按一次報名，學員常以為存好就報完了）
+  const toConfirm = isNew && famState.back === 'signup' && !!signupState.addFam;
+  $('btnFamily').textContent = toConfirm ? '儲存，下一步確認報名' : famState.back === 'signup' ? '儲存並回到報名' : '儲存';
   if (famState.opts.needGender) banner('famBanner', '這場是女子球敘，請選擇 ' + (m.name || '家人') + ' 的性別。', true);
   else if (famState.opts.needDupr) banner('famBanner', '這場是 DUPR 球敘，請填寫 ' + (m.name || '家人') + ' 的 DUPR 雙打分數（自評）。', true);
-  else banner('famBanner', isNew ? '新增後，報名時可以選擇替這位家人報名。' : '');
+  else if (toConfirm) banner('famBanner', '存好後會帶你到確認畫面，按「確定報名」才算幫他報名完成。');
+  else banner('famBanner', isNew ? '新增家人只是建立資料，不會自動報名。存好後，在報名頁勾選這位家人、按「報名」，才算幫他報名。' : '');
   show('viewFamily', isNew ? '新增家人' : '編輯家人');
 }
 
-function familyBack(addedId) {
+async function familyBack(addedId) {
   if (famState.back === 'signup') {
+    const addFor = addedId && signupState.addFam ? signupState.addFam : ''; // v4.58：正在幫某一場加報
     if (addedId) {
       if (oneWho() || signupState.addFam) signupState.who = [addedId]; // v4.18：加報模式只報新增的這位
       else if (signupState.who.indexOf(addedId) < 0) signupState.who.push(addedId);
     }
-    return reloadSignup();
+    await reloadSignup();
+    if (addFor && app.view === 'viewSignup' && openAddedConfirm(addFor, addedId)) return;
+    if (addedId) toast('已勾選 ' + personName(addedId) + '：在場次按「報名」才算報名完成'); // v4.58
+    return;
   }
   return openProfile(profileNext || 'profile');
+}
+
+/**
+ * v4.58：新增家人後直接到確認畫面（只幫這位家人報這一場）
+ * 球敘：先選我報的那一面（有空位），否則第一個還有空位的面，都滿就排在我那一面／第一面的候補
+ * 資格不符、已報過、找不到這一場 → 回傳 false，留在報名頁（頁面上會顯示原因）
+ */
+function openAddedConfirm(itemId, pid) {
+  const d = signupState.data || {};
+  const it = (d.gatherings || []).find((x) => x.id === itemId) || (d.classes || []).find((x) => x.id === itemId);
+  if (!it || mineOf(it, pid)) return false;
+  if (it.kind === '球敘') {
+    if (!eligOf(it, pid).ok) return false;
+    const courts = it.courts || [];
+    if (!courts.length) return false;
+    const my = mineOf(it, myId());
+    const myCt = my ? courts.find((c) => c.id === my.courtId) : null;
+    const ct = (myCt && !myCt.full ? myCt : null) || courts.find((c) => !c.full) || myCt || courts[0];
+    confirmSignup(it, ct, [pid]);
+    return true;
+  }
+  confirmSignup(it, null, [pid]);
+  return true;
 }
 
 $('btnFamilyBack').addEventListener('click', () => familyBack());
@@ -1302,7 +1332,7 @@ $('btnFamily').addEventListener('click', async () => {
   const r = await send($('btnFamily'), { action: 'familySave', submissionId: famState.submissionId, member: member }, '儲存中…');
   if (!r.ok) return banner('famBanner', r.message, true);
   setFamily(r.data.family);
-  toast(isNew ? '已新增：' + member.name : '已更新：' + member.name);
+  toast(isNew ? '已新增：' + member.name + (famState.back === 'signup' ? '' : '（還沒有報名）') : '已更新：' + member.name); // v4.58
   familyBack(isNew ? r.data.id : '');
 });
 
