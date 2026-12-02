@@ -647,11 +647,14 @@
   <button class="primary" type="button" id="btnWhyGo" style="background:var(--warn)">確定取消</button>
   <button class="link" type="button" id="btnWhyBack">返回</button>
 </div></div>
+<!-- v4.59：分享改成先出現連結（可複製連結／貼文，另可傳給 LINE 好友） -->
 <div id="shareSheet" class="sheet hidden"><div class="box">
-  <div style="font-weight:700;color:var(--green-dark)">複製報名連結</div>
-  <div class="note">這支手機不支援直接分享，請複製下面的連結，貼到 LINE 聊天室給朋友。</div>
+  <div style="font-weight:700;color:var(--green-dark)">分享報名連結</div>
+  <div class="note" id="shareName"></div>
   <input type="text" id="shareText" readonly>
-  <button class="primary" type="button" id="btnShareCopy">複製</button>
+  <button class="primary" type="button" id="btnShareCopy">複製連結</button>
+  <button class="ghost" type="button" id="btnSharePost" style="margin-top:8px">複製貼文（含時間、費用）</button>
+  <button class="ghost hidden" type="button" id="btnShareLine" style="margin-top:8px">傳給 LINE 好友</button>
   <button class="link" type="button" onclick="$('shareSheet').classList.add('hidden')">關閉</button>
 </div></div>
 
@@ -676,7 +679,7 @@ const app = { idToken: '', params: {}, init: null, src: '', friend: null, view: 
 // v4.35：開啟計時 — 手機端各段花多久（從網頁開始載入算起，毫秒），開完頁後在背景回報一次（不擋畫面）
 //   伺服器 init 回傳 perf＝1 才回報（指令碼屬性 PERF_LOG＝off 可關閉）；送出類動作（報名、取消…）也回報來回時間
 // ================================================================
-const APP_VER = '4.58';
+const APP_VER = '4.59';
 const PERF = { t: {}, srv: {}, first: '', tok: 0, hop: 0, on: false };
 function pmark(k) { try { if (!(k in PERF.t)) PERF.t[k] = Math.round(performance.now()); } catch (e) { /* 計時失敗不影響功能 */ } }
 function perfSend(item, x) {
@@ -1373,28 +1376,62 @@ function shareFlex(it, url) {
     },
   };
 }
-async function shareItem(it) {
-  const url = shareUrl(it);
-  try {
-    if (window.liff && liff.isApiAvailable && liff.isApiAvailable('shareTargetPicker')) {
-      const res = await liff.shareTargetPicker([shareFlex(it, url)], { isMultiple: true });
-      if (res) toast('已分享');
-      return; // res 為 undefined＝使用者取消
-    }
-  } catch (e) {
-    console.warn('shareTargetPicker', e);
-  }
-  $('shareText').value = it.title + '\n' + url;
+// v4.59：按「分享」先出現連結（跟內部網頁「發布資訊」一樣可複製），要傳給 LINE 好友再按一下
+let shareCur = null;
+function sharePost(it, url) {
+  const t = String(it.title || '');
+  const head = it.venue && t.indexOf(it.venue) < 0 ? t + '📍' + it.venue : t;
+  const fee = Number(it.fee) || 0;
+  return [head, it.when || '', it.level ? '程度：建議 ' + it.level : '', fee ? '費用：' + fee.toLocaleString('en-US') + '/人' : '',
+    '報名🔗：' + url].filter(Boolean).join('\n');
+}
+function shareItem(it) {
+  shareCur = it;
+  $('shareName').textContent = [it.title, it.when].filter(Boolean).join('・');
+  $('shareText').value = shareUrl(it);
+  $('btnShareCopy').textContent = '複製連結';
+  $('btnSharePost').textContent = '複製貼文（含時間、費用）';
+  const canPick = !!(window.liff && liff.isApiAvailable && (() => { try { return liff.isApiAvailable('shareTargetPicker'); } catch (e) { return false; } })());
+  $('btnShareLine').classList.toggle('hidden', !canPick);
   $('shareSheet').classList.remove('hidden');
 }
+async function copyText(text, inputEl) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* 改用舊方法 */ }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    if (ok) return true;
+  } catch (e2) { /* 下面讓使用者長按 */ }
+  if (inputEl) { try { inputEl.focus(); inputEl.select(); } catch (e3) { /* 略 */ } }
+  return false;
+}
+function flashBtn(b, text, back) {
+  b.textContent = text;
+  setTimeout(() => { b.textContent = back; }, 2500);
+}
 $('btnShareCopy').addEventListener('click', async () => {
-  const t = $('shareText');
-  let ok = false;
-  try { await navigator.clipboard.writeText(t.value); ok = true; } catch (e) {
-    try { t.select(); ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+  const ok = await copyText($('shareText').value, $('shareText'));
+  flashBtn($('btnShareCopy'), ok ? '已複製連結' : '請長按上面的連結複製', '複製連結');
+  if (ok) toast('已複製報名連結');
+});
+$('btnSharePost').addEventListener('click', async () => {
+  if (!shareCur) return;
+  const ok = await copyText(sharePost(shareCur, shareUrl(shareCur)));
+  flashBtn($('btnSharePost'), ok ? '已複製貼文' : '這支手機無法複製，請改用上面的連結', '複製貼文（含時間、費用）');
+  if (ok) toast('已複製貼文');
+});
+$('btnShareLine').addEventListener('click', async () => {
+  if (!shareCur) return;
+  try {
+    const res = await liff.shareTargetPicker([shareFlex(shareCur, shareUrl(shareCur))], { isMultiple: true });
+    if (res) { toast('已分享'); $('shareSheet').classList.add('hidden'); }
+  } catch (e) {
+    console.warn('shareTargetPicker', e);
+    toast('無法開啟 LINE 分享，請改用複製連結');
   }
-  $('btnShareCopy').textContent = ok ? '已複製，貼到 LINE 即可' : '請長按上面的連結複製';
-  setTimeout(() => { $('btnShareCopy').textContent = '複製'; }, 2500);
 });
 function shareButton(it) {
   return el('button', { class: 'act alt share', type: 'button', text: '分享', onclick: () => shareItem(it) });
@@ -1592,7 +1629,7 @@ function countsAt(venueId) {
   return c;
 }
 function countsText(c) { return Object.keys(c).filter((k) => k !== 'all' && c[k]).map((k) => tabLabel(k) + ' ' + c[k]).join('・'); }
-function shareOf(it) { return { kind: it.kind, id: it.id, title: it.title, when: it.timeLabel || it.when, venue: it.venue }; }
+function shareOf(it) { return { kind: it.kind, id: it.id, title: it.title, when: it.timeLabel || it.when, venue: it.venue, fee: it.fee, level: it.levelTag || it.level }; } // v4.59：貼文帶費用、程度
 /** 「11/7（六） 08:00–10:00」→ 日期、時間 */
 function splitWhen(w) {
   const s = String(w || '');
