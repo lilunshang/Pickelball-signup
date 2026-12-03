@@ -94,7 +94,14 @@
   .sk i.h { height: 16px; width: 45%; margin-bottom: 14px; }
   .sk-tabs { height: 42px; border-radius: 999px; padding: 0; background: linear-gradient(90deg, #edf2ef 25%, #f6f9f7 50%, #edf2ef 75%); background-size: 200% 100%; animation: sk 1.4s ease-in-out infinite; border: 0; }
   @keyframes sk { from { background-position: 100% 0; } to { background-position: -100% 0; } }
-  @media (prefers-reduced-motion: reduce) { .sk i, .sk-tabs, .load-step .spin-s { animation: none; } }
+  /* v4.60：各頁的骨架（我的報名、球敘頁、課程） */
+  .sk .row { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-bottom: 10px; }
+  .sk .row i { margin: 0; }
+  .sk i.pill { width: 56px; height: 22px; border-radius: 999px; flex: 0 0 auto; }
+  .sk .courts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
+  .sk .courts b { display: block; height: 64px; border-radius: 10px; background: linear-gradient(90deg, #edf2ef 25%, #f6f9f7 50%, #edf2ef 75%); background-size: 200% 100%; animation: sk 1.4s ease-in-out infinite; }
+  .sk-title { height: 18px; width: 40%; border-radius: 6px; margin: 4px 0 14px; background: linear-gradient(90deg, #edf2ef 25%, #f6f9f7 50%, #edf2ef 75%); background-size: 200% 100%; animation: sk 1.4s ease-in-out infinite; }
+  @media (prefers-reduced-motion: reduce) { .sk i, .sk-tabs, .sk .courts b, .sk-title, .load-step .spin-s { animation: none; } }
   .check { width: 56px; height: 56px; margin: 0 auto; border-radius: 50%; background: var(--green); color: #fff; font-size: 30px; line-height: 56px; }
   .check.wait { background: #d9a441; }
   .hidden { display: none !important; }
@@ -354,10 +361,12 @@
   <!-- v4.9：骨架畫面（第一次開啟要等 LINE 登入＋讀資料，先讓畫面有東西） -->
   <p class="load-step"><span class="spin-s"></span><span id="loadText">載入中…</span></p>
   <p id="loadSlow" class="load-slow hidden">第一次開啟需要比較久，之後就會很快</p>
+  <div id="skBox"><!-- v4.60：依開啟的頁面換成那一頁的樣子（skeletonFor） -->
   <div class="sk sk-tabs"></div>
   <div class="sk"><i class="h"></i><i style="width:85%"></i><i style="width:60%"></i></div>
   <div class="sk"><i class="h"></i><i style="width:75%"></i><i style="width:50%"></i></div>
   <div class="sk"><i class="h"></i><i style="width:80%"></i><i style="width:40%"></i></div>
+  </div>
 </main>
 <section id="viewError" class="center hidden">
   <div class="big">無法開啟</div>
@@ -679,7 +688,32 @@ const app = { idToken: '', params: {}, init: null, src: '', friend: null, view: 
 // v4.35：開啟計時 — 手機端各段花多久（從網頁開始載入算起，毫秒），開完頁後在背景回報一次（不擋畫面）
 //   伺服器 init 回傳 perf＝1 才回報（指令碼屬性 PERF_LOG＝off 可關閉）；送出類動作（報名、取消…）也回報來回時間
 // ================================================================
-const APP_VER = '4.59';
+const APP_VER = '4.60';
+
+// v4.60：網頁主機上的公開快照（排程每 15 分鐘從伺服器上傳 snapshot.json；沒有任何學員名單或個人資料）
+//   回傳與 quick pub 相同格式；沒有檔、格式不對、超過 12 小時或逾時 → null
+// v4.60：還沒有上次畫面時，骨架換成要開的那一頁的樣子（我的報名／球敘頁／課程；報名頁維持原本的樣子）
+function skeletonFor(page) {
+  const box = document.getElementById('skBox');
+  if (!box) return;
+  const line = (w) => '<i style="width:' + w + '%"></i>';
+  const card = (inner) => '<div class="sk">' + inner + '</div>';
+  const myCard = (a, b) => card('<div class="row"><i class="h" style="width:' + a + '%"></i><i class="pill"></i></div>' + line(b) + line(Math.max(30, b - 25)));
+  let html = '';
+  if (page === 'my' || page === 'leave') html = '<div class="sk-title"></div>' + myCard(55, 80) + myCard(45, 70) + myCard(60, 75);
+  else if (page === 'gathering') html = card('<i class="h" style="width:60%"></i>' + line(80) + line(55) + '<div class="courts"><b></b><b></b></div>') + card(line(70) + line(45));
+  else if (page === 'courses') html = '<div class="sk-title"></div>' + card('<i class="h"></i>' + line(70) + line(50)) + card('<i class="h"></i>' + line(65) + line(40));
+  if (html) box.innerHTML = html;
+}
+const PUB_FILE_MAX_AGE = 12 * 3600000;
+function pubFile(ms) {
+  if (typeof fetch !== 'function') return Promise.resolve(null);
+  const got = fetch('snapshot.json', { cache: 'no-cache' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((q) => (q && q.ok && q.pub && q.options && Array.isArray(q.options.classes) && Date.now() - Number(q.snapAt || 0) < PUB_FILE_MAX_AGE ? q : null))
+    .catch(() => null);
+  return Promise.race([got, new Promise((res) => setTimeout(() => res(null), ms || 2500))]);
+}
 const PERF = { t: {}, srv: {}, first: '', tok: 0, hop: 0, on: false };
 function pmark(k) { try { if (!(k in PERF.t)) PERF.t[k] = Math.round(performance.now()); } catch (e) { /* 計時失敗不影響功能 */ } }
 function perfSend(item, x) {
@@ -3902,6 +3936,7 @@ async function main() {
   const page = app.params.page || (deep ? '' : 'signup');
   const wantsOptions = page === 'signup' || deep;
   const id0 = app.params.id || '';
+  skeletonFor(deep ? '' : page); // v4.60
 
   // ① 上次的畫面：不等 LINE SDK（從選單第一次載入會在 liff.init 轉址，畫了也沒關係）
   const firstHop = new URLSearchParams(location.search).has('liff.state');
@@ -3960,13 +3995,22 @@ async function main() {
   // v4.40：手機上沒有上次畫面、也沒有可用的憑證（第一次開啟）→ 不等 LINE 登入，先拿公開快照畫出報名頁
   //        （沒有報名者名單與個人資料；按鈕等完整資料到了才能按）
   if (!tok && !drawn && wantsOptions) {
-    callGasOnce({ action: 'quick', pub: true }, 9000).then((q) => {
+    const pubGas = () => callGasOnce({ action: 'quick', pub: true }, 9000).then((q) => {
       if (q && q.ok) { pmark('quick'); PERF.srv.quick = q.srvMs; }
       if (!initDone && !drawn && q && q.ok && q.options) {
         applyQuick(q);
         if (drawn && !PERF.first) { PERF.first = '公開快照'; pmark('paint'); }
       }
     }).catch(() => {});
+    // v4.60：先讀網頁主機上的公開快照檔（同一個網站，不經過 Apps Script）；讀不到、太舊或 2.5 秒沒回來 → 照舊向伺服器要
+    pubFile(2500).then((q) => {
+      if (!q) return pubGas();
+      pmark('file');
+      if (!initDone && !drawn) {
+        applyQuick(q);
+        if (drawn && !PERF.first) { PERF.first = '網頁快照'; pmark('paint'); }
+      }
+    });
   }
   if (!drawn) setLoadStep('連接 LINE…', true);
   const liffP = initLiff();
