@@ -688,7 +688,7 @@ const app = { idToken: '', params: {}, init: null, src: '', friend: null, view: 
 // v4.35：開啟計時 — 手機端各段花多久（從網頁開始載入算起，毫秒），開完頁後在背景回報一次（不擋畫面）
 //   伺服器 init 回傳 perf＝1 才回報（指令碼屬性 PERF_LOG＝off 可關閉）；送出類動作（報名、取消…）也回報來回時間
 // ================================================================
-const APP_VER = '4.67';
+const APP_VER = '4.71';
 
 // v4.60：網頁主機上的公開快照（排程每 15 分鐘從伺服器上傳 snapshot.json；沒有任何學員名單或個人資料）
 //   回傳與 quick pub 相同格式；沒有檔、格式不對、超過 12 小時或逾時 → null
@@ -825,15 +825,19 @@ function noticeBox(n) {
   return ruleBox(n.title || '📋 報名須知', String(n.text || '').split(/\n+/).map((s) => s.trim()).filter(Boolean).map((s) => ['・', s]));
 }
 /** 專項課上課方式說明（報名頁上方、確認頁共用） */
+// v4.70：畫面上講到規則的數字（幾小時前、幾天內）都由後端從規則帶來；這裡的值只在還沒收到時暫用
+let RL = { days: 3, time: '12:00', payRelease: 6, paidCancel: 24, leaveOn: true, leaveHours: 24, makeupDays: 60, autoDays: 3, periodLeave: 8 };
+function setRL(o) { if (o) Object.keys(RL).forEach((k) => { if (o[k] !== undefined && o[k] !== null) RL[k] = o[k]; }); }
 function singleRuleLines(rule, credit) {
+  setRL(rule);
   const small = rule.small || 4;
   return [
     ['👥', [tx('每堂 '), mk(rule.min + ' 人成班'), tx('、' + rule.max + ' 人額滿')]],
     ['⏰', [tx('上課前 '), mk(rule.days + ' 天 ' + rule.time), tx(' 依「已付款」人數決定是否開課（' + rule.max + ' 人付清提早成班）')]],
     ['🏓', [tx('上課當天 '), mk(rule.min + '–' + small + ' 人'), tx('：教練指導 1 小時，第 2 小時為練球時間；'), mk((small + 1) + ' 人以上'), tx('：教練指導完整 2 小時')]],
     ['↩️', '成班前可自己取消（已付款轉課程抵用金）；未成班可改報其他堂、轉抵用金或退款。成班後不能取消、不退費。'],
-    ['📅', [tx('請假：成班後、上課前 '), mk('24 小時以前'), tx('可在「我的報名」請假，保留一次補課（60 天內，由客服安排同程度、有空位的課）。')]], // v4.51
-    ['⚠️', '不足 24 小時不受理一般請假，不退費也不補課；突發意外或急症請聯繫官方 LINE，審核通過補一張球敘券。無故缺席視同已上課。'],
+    RL.leaveOn ? ['📅', [tx('請假：成班後、上課前 '), mk(RL.leaveHours + ' 小時以前'), tx('可在「我的報名」請假，保留一次補課（' + RL.makeupDays + ' 天內，由客服安排同程度、有空位的課）。')]] : ['📅', '專項課沒有請假與補課；不能來可以請客服協助換人上課。'], // v4.51；v4.70 數字跟規則
+    RL.leaveOn ? ['⚠️', '不足 ' + RL.leaveHours + ' 小時不受理一般請假，不退費也不補課；突發意外或急症請聯繫官方 LINE，審核通過補一張球敘券。無故缺席視同已上課。'] : null,
     credit > 0 ? ['💰', [tx('你有課程抵用金 '), mk(money(credit)), tx('，報名時自動折抵。')]] : null,
   ];
 }
@@ -2111,7 +2115,7 @@ function gatherFeeLine(g) {
   const parts = [g.fee ? money(g.fee) + '／人' : '免費'];
   if ((g.courts || []).length) parts.push(g.courts.length + ' 面');
   if (g.cashOk) parts.push('可現場付現金'); // v4.52
-  if (g.racket && g.racket.on) parts.push('可租球拍 ' + money(g.racket.fee) + '／支');
+  if (g.racket && g.racket.on) parts.push(Number(g.racket.fee) > 0 ? '可租球拍 ' + money(g.racket.fee) + '／支' : '可免費借球拍'); // v4.69：這個活動的借球拍規則是免費借
   else if (g.hostSeat === 0 && /自由|無場主/.test(g.typeLabel || '')) parts.push('自備球拍');
   return parts.join('・');
 }
@@ -2177,7 +2181,8 @@ function renderSingleTab() {
   const list = $('signupList'); // v4.11：清畫面、麵包屑由 renderSignup 處理；只列目前據點
   const d = signupState.data;
   const all = itemsOfTab().slice().sort((a, b) => (a.sortKey < b.sortKey ? -1 : 1));
-  const rule = d.singleRule || { min: 3, small: 4, max: 6, days: 3, time: '12:00' };
+  const rule = d.singleRule || Object.assign({ min: 3, small: 4, max: 6 }, RL);
+  setRL(rule);
   // v4.67（12/7 Imperfect）：專項課的說明跟球敘一樣 — 內部網頁「報名須知」有寫專項課那一份就顯示那一份（整段取代），沒寫才顯示系統內建的
   { const sn = (noticeData().cat || {})['專項課'];
     if (sn) { const nb = noticeBox(sn); if (d.credit > 0) nb.appendChild(el('div', { class: 'ln' }, [el('span', { class: 'ic', text: '💰' }), el('div', {}, [tx('你有課程抵用金 '), mk(money(d.credit)), tx('，報名時自動折抵。')])])); list.appendChild(nb); }
@@ -2280,7 +2285,7 @@ function singleCard(it) {
     el('div', { class: 'seat', text: prog }),
     el('div', { class: 'sg-bar' + (it.formed || !it.need ? ' ok' : '') }, [el('i', { style: 'width:' + (it.formed ? fillPct(it) : pct) + '%' })]),
     it.formed ? null : el('div', { class: 'note', text: '成班決定：' + (it.decideText || '上課前 3 天') + '（以已付款人數計算）' }),
-    it.small ? el('div', { class: 'sg-small', text: '🏓 當天 3–4 人：教練教 1 小時＋練球 1 小時' }) : null, // v4.27 UI
+    it.small ? el('div', { class: 'sg-small', text: '🏓 當天 ' + ((signupState.data && signupState.data.singleRule) || {}).min + '–' + ((signupState.data && signupState.data.singleRule) || {}).small + ' 人：教練教 1 小時＋練球 1 小時' }) : null, // v4.27 UI
   ]));
   const c = it.coach;
   if (c && c.name) {
@@ -2555,7 +2560,7 @@ function openConfirm(it, court, payload, pv) {
   const rkLeft = rk ? (rk.left < 0 ? Infinity : rk.left) : 0;
   if (court) list.appendChild(spotBox('🎾', '報名球面：' + court.name, '到場請到這一面報到', false)); // v4.27 UI
   const nt = noticeOf(it); // v4.64：送出前再看一次這個活動的報名須知；v4.67：專項課有寫須知（活動的或類別的）就只顯示寫的，沒寫才顯示系統內建的上課方式
-  if (it.single && !nt) { const rule = (signupState.data && signupState.data.singleRule) || { min: 3, small: 4, max: 6, days: 3, time: '12:00' }; list.appendChild(ruleBox('📋 送出前請確認上課方式', it.small === false ? singleRuleLines(rule, 0).filter((x, i) => x && i !== 2) : singleRuleLines(rule, 0))); }
+  if (it.single && !nt) { const rule = (signupState.data && signupState.data.singleRule) || Object.assign({ min: 3, small: 4, max: 6 }, RL); list.appendChild(ruleBox('📋 送出前請確認上課方式', it.small === false ? singleRuleLines(rule, 0).filter((x, i) => x && i !== 2) : singleRuleLines(rule, 0))); }
   if (nt) list.appendChild(noticeBox(nt));
   const rkActive = () => pv.results.filter((x) => x.status === '已報名').reduce((a, x) => a + (rkWant[x.id] || 0), 0);
   let paySum = () => {};
@@ -2577,13 +2582,16 @@ function openConfirm(it, court, payload, pv) {
     ]));
   });
   if (rk && rk.free) list.appendChild(el('div', { class: 'note', style: 'padding:6px 0', text: rkLeft > 0 ? '課程有提供球拍，需要的話請勾選（免費）；上課前可在「我的報名」更改。' + (rkLeft === Infinity ? '' : '目前還有 ' + rkLeft + ' 支。') : '這堂課的球拍已經借完了，請自備球拍。' })); // v4.39
-  else if (rk) list.appendChild(el('div', { class: 'note', style: 'padding:6px 0' , text: '球拍每支 ' + money(rk.fee) + '，不收押金；' + (rkLeft === Infinity ? '' : rkLeft > 0 ? '這場還有 ' + rkLeft + ' 支可租；' : '這場的球拍已租完；') + '開始前可在「我的報名」改支數。' }));
+  else if (rk) list.appendChild(el('div', { class: 'note', style: 'padding:6px 0' , text: (Number(rk.fee) > 0 ? '球拍每支 ' + money(rk.fee) + '，不收押金；' : '這場球拍免費借，不收押金；') + (rkLeft === Infinity ? '' : rkLeft > 0 ? '這場還有 ' + rkLeft + ' 支可租；' : '這場的球拍已租完；') + '開始前可在「我的報名」改支數。' }));
   // v3.7.2：籌備中課程先付首堂；候補暫不需付款
   const fee = it.kind === '課程' && it.preopen ? (Number(it.firstFee) || 0) : (Number(it.fee) || 0);
   const n = pv.results.filter((x) => x.status === '已報名').length;
   // v4.0：課程抵用金（付款人＝本人；確認畫面可取消勾選）
   const bal = signupState.data ? Number(signupState.data.credit) || 0 : 0; // v4.4：球敘也能折抵
   let useCredit = bal > 0;
+  const creditAuto = !(signupState.data && signupState.data.creditAuto === false); // v4.68：伺服器 CONFIG.CREDIT_AUTO
+  let creditNote = null;
+  let payBox = null;
   // v4.44：簽到折價券（這個據點的球敘自動折抵，一人一張、先用快到期的；先折價券、再抵用金）
   const cpDay = String(it.day || it.dateKey || it.sortKey || '').slice(0, 10);
   const cpFaces = it.kind === '球敘' && signupState.data ? (signupState.data.coupons || []).filter((c) => (!c.venueId || c.venueId === it.venueId) && (!c.exp || !/^\d{4}-\d{2}-\d{2}$/.test(cpDay) || cpDay <= c.exp)).map((c) => (c.game ? fee : c.face)).slice(0, n) : []; // v4.51：球敘券＝整場球敘費
@@ -2592,10 +2600,25 @@ function openConfirm(it, court, payload, pv) {
   paySum = () => {
     const rkFee = rk ? rkActive() * rk.fee : 0;
     const base = Math.max(0, fee * n - cpSum) + rkFee;
-    sumEl.textContent = money(Math.max(0, base - (useCredit ? Math.min(bal, base) : 0)));
+    const used = useCredit ? Math.min(bal, base) : 0;
+    sumEl.textContent = money(Math.max(0, base - used));
+    if (creditNote) creditNote.textContent = '💰 課程抵用金自動折抵 ' + money(used) + '（目前餘額 ' + money(bal) + (bal > used ? '，折抵後還剩 ' + money(bal - used) : '') + '）' + (base - used <= 0 ? '，這次不用另外付款。' : '');
+    if (payBox) payBox.classList.toggle('hidden', creditAuto && useCredit && base - used <= 0); // v4.68：抵用金付清就不用選付款方式
   };
   if (fee && n) list.appendChild(el('div', { class: 'plan' }, [el('div', { class: 'note', text: '應繳' + (it.kind === '課程' && it.preopen ? '首堂' : '') + (multi ? '（' + n + ' 人）' : '') }), sumEl]));
   if (fee && n && cpSum > 0) list.appendChild(el('div', { class: 'note', style: 'padding:6px 0', text: '🎟 折價券／球敘券已自動折抵 ' + money(cpSum) + (cpFaces.length > 1 ? '（' + cpFaces.length + ' 張）' : '') + '，原價 ' + money(fee * n) }));
+  if (fee && n && bal > 0) {
+    if (creditAuto) {
+      // v4.68（12/7 Imperfect）：有抵用金一律先折抵（不能取消）；折完還有差額才選付款方式
+      creditNote = el('div', { class: 'cf-credit', id: 'cfCreditNote' });
+      list.appendChild(creditNote);
+    } else {
+      const cb = el('input', { type: 'checkbox' });
+      cb.checked = true;
+      cb.addEventListener('change', () => { useCredit = cb.checked; paySum(); });
+      list.appendChild(el('label', { class: 'cf-credit' }, [cb, el('span', { text: '使用課程抵用金折抵（餘額 ' + money(bal) + '）' })]));
+    }
+  }
   // v4.52：有場主的球敘可選現場付現金（預設線上轉帳）
   let payCash = false;
   if (it.kind === '球敘' && (pv.cashOk || it.cashOk) && n) {
@@ -2607,19 +2630,14 @@ function openConfirm(it, court, payload, pv) {
       return { lab: lab, cash: cash };
     };
     const boxes = [
-      opt(false, '線上轉帳', '報名後依付款期限轉帳；開始前 6 小時仍未付，名額會取消。'),
+      opt(false, '線上轉帳', '報名後依付款期限轉帳；開始前 ' + RL.payRelease + ' 小時仍未付，名額會取消。'),
       opt(true, '現場付現金', '當天把費用交給場主。名額直接保留，不會因未付款被取消。'),
     ];
-    list.appendChild(el('div', { class: 'pay-opts' }, [el('div', { style: 'font-weight:700', text: '付款方式' })].concat(boxes.map((b) => b.lab)).concat([el('div', { class: 'note warn', text: '選現場付現金，不能來請在開始前到「我的報名」取消，把名額讓給其他球友。' })])));
+    payBox = el('div', { class: 'pay-opts', id: 'cfPayBox' }, [el('div', { style: 'font-weight:700', text: '付款方式' })].concat(boxes.map((b) => b.lab)).concat([el('div', { class: 'note warn', text: '選現場付現金，不能來請在開始前到「我的報名」取消，把名額讓給其他球友。' })]));
+    list.appendChild(payBox);
   }
-  if (fee && n && bal > 0) {
-    const cb = el('input', { type: 'checkbox' });
-    cb.checked = true;
-    cb.addEventListener('change', () => { useCredit = cb.checked; paySum(); });
-    list.appendChild(el('label', { class: 'cf-credit' }, [cb, el('span', { text: '使用課程抵用金折抵（餘額 ' + money(bal) + '）' })]));
-    paySum();
-  }
-  if (it.single) list.appendChild(el('div', { class: 'note', style: 'margin-top:8px;white-space:pre-line', text: it.formed ? '這堂已確定開課。' : '這堂 ' + (it.decideText || '上課前 3 天') + ' 決定是否開課。' }));
+  if (fee && n && bal > 0) paySum();
+  if (it.single) list.appendChild(el('div', { class: 'note', style: 'margin-top:8px;white-space:pre-line', text: it.formed ? '這堂已確定開課。' : '這堂 ' + (it.decideText || '上課前 ' + RL.days + ' 天') + ' 決定是否開課。' }));
   // v4.51：專項課要勾選同意請假規則才能送出
   let agreeCb = null;
   if (it.single && go.length) {
@@ -2659,7 +2677,7 @@ function openConfirm(it, court, payload, pv) {
       payload.phone = phone;
     }
     if (bal > 0) payload.useCredit = useCredit; // v4.0
-    if (payCash) payload.payCash = true; else delete payload.payCash; // v4.52
+    if (payCash && !(payBox && payBox.classList.contains('hidden'))) payload.payCash = true; else delete payload.payCash; // v4.52；v4.68 抵用金付清不送
     if (rk) payload.rackets = Object.assign({}, rkWant); // v4.3
     const r = await send(btn, payload, '送出中…');
     if (!r.ok) {
@@ -2837,7 +2855,8 @@ function renderMy(d, stale) {
       route('signup');
     } }));
   }
-  shown.forEach((it) => list.appendChild(myCard(it, d.noticeHours || 8)));
+  setRL(d.rl);
+  shown.forEach((it) => list.appendChild(myCard(it, d.noticeHours || RL.periodLeave)));
   $('myProfileLink').textContent = familyOn() ? '基本資料／我的家人' : '修改基本資料';
   $('friendStrip').classList.toggle('hidden', app.friend !== false);
   setViewStale('viewMy', stale);
@@ -3027,15 +3046,15 @@ function myCard(it, hours) {
   if (it.classStatus === '籌備中' && it.status === '已報名') extra = el('div', { class: 'note', style: 'margin-top:4px', text: '滿 ' + it.minSize + ' 人（已付首堂）成班，成班確認後通知開課日期與尾款。' });
   // v4.0：專項課
   if (it.single && it.status === '已報名') {
-    const t = it.formed ? '已成班。成班後不能取消、不退費；上課前 24 小時以前可請假，保留一次補課。'
-      : '目前已付 ' + (it.paidCount || 0) + '／' + it.minSize + ' 人' + (it.need > 0 ? '（還差 ' + it.need + ' 人）' : '') + '；' + (it.decideText || '上課前 3 天') + ' 決定是否開課。';
+    const t = it.formed ? '已成班。成班後不能取消、不退費' + (RL.leaveOn ? '；上課前 ' + RL.leaveHours + ' 小時以前可請假，保留一次補課。' : '。')
+      : '目前已付 ' + (it.paidCount || 0) + '／' + it.minSize + ' 人' + (it.need > 0 ? '（還差 ' + it.need + ' 人）' : '') + '；' + (it.decideText || '上課前 ' + RL.days + ' 天') + ' 決定是否開課。';
     extra = el('div', { class: 'note', style: 'margin-top:4px;white-space:pre-line', text: t + (it.coachName ? '\n教練 ' + it.coachName : '') + (it.canCancel && it.cancelNote ? '\n' + it.cancelNote + '。' : '') });
     if (payWarn && it.deadline) extra.appendChild(el('div', { class: 'note warn', text: '付款期限 ' + it.deadline + (it.release ? '；' + it.release + ' 前仍未付款，名額將取消' : '') }));
   }
-  if (it.single && it.status === '保留中') extra = el('div', { class: 'note', style: 'margin-top:4px', text: '這一堂未成班。' + (it.choice ? '目前選擇：' + it.choice : '尚未選擇（3 天內未選擇會自動轉為課程抵用金）') });
+  if (it.single && it.status === '保留中') extra = el('div', { class: 'note', style: 'margin-top:4px', text: '這一堂未成班。' + (it.choice ? '目前選擇：' + it.choice : '尚未選擇（' + RL.autoDays + ' 天內未選擇會自動轉為課程抵用金）') });
   if (it.cash && it.status !== '保留中' && it.due > it.paid) extra = el('div', { class: 'cash-note', text: it.status === '候補' ? '付款方式：現場付現金（遞補後當天交給場主）' : '💵 現場付現金 ' + money(it.due - it.paid) + '・當天交給場主' }); // v4.52
   if (it.payReport) extra = el('div', {}, [extra, el('div', { class: 'note', style: 'margin-top:4px', text: '已回報 ' + it.payReport.date + ' 轉帳（末五碼 ' + it.payReport.last5 + '），等待營運對帳。' })]); // v4.19
-  if (it.gatherHold) extra = el('div', { class: 'note', style: 'margin-top:4px', text: (it.unformedGather ? '這場球敘報名人數不足，未能成團。' : '這場球敘取消了。') + '請選擇改報其他球敘、轉課程抵用金或退款（3 天內未選擇會自動轉為抵用金）。' }); // v4.8
+  if (it.gatherHold) extra = el('div', { class: 'note', style: 'margin-top:4px', text: (it.unformedGather ? '這場球敘報名人數不足，未能成團。' : '這場球敘取消了。') + '請選擇改報其他球敘、轉課程抵用金或退款（' + RL.autoDays + ' 天內未選擇會自動轉為抵用金）。' }); // v4.8
   // v4.3：球敘 — 已付款可取消時說明抵用金；租球拍支數
   let rkBox = null;
   if (it.type === '球敘') {
@@ -3210,7 +3229,8 @@ function renderCourses(d, stale) {
       openSignup('class');
     } }));
   }
-  items.forEach((it) => list.appendChild(courseCard(it, d.noticeHours || 8)));
+  setRL(d.rl);
+  items.forEach((it) => list.appendChild(courseCard(it, d.noticeHours || RL.periodLeave)));
   setViewStale('viewCourses', stale);
   show('viewCourses', '我的課程');
 }
