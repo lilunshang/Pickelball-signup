@@ -688,7 +688,7 @@ const app = { idToken: '', params: {}, init: null, src: '', friend: null, view: 
 // v4.35：開啟計時 — 手機端各段花多久（從網頁開始載入算起，毫秒），開完頁後在背景回報一次（不擋畫面）
 //   伺服器 init 回傳 perf＝1 才回報（指令碼屬性 PERF_LOG＝off 可關閉）；送出類動作（報名、取消…）也回報來回時間
 // ================================================================
-const APP_VER = '4.66';
+const APP_VER = '4.67';
 
 // v4.60：網頁主機上的公開快照（排程每 15 分鐘從伺服器上傳 snapshot.json；沒有任何學員名單或個人資料）
 //   回傳與 quick pub 相同格式；沒有檔、格式不對、超過 12 小時或逾時 → null
@@ -2178,8 +2178,10 @@ function renderSingleTab() {
   const d = signupState.data;
   const all = itemsOfTab().slice().sort((a, b) => (a.sortKey < b.sortKey ? -1 : 1));
   const rule = d.singleRule || { min: 3, small: 4, max: 6, days: 3, time: '12:00' };
-  list.appendChild(ruleBox('📋 專項課怎麼上？報名前請先看', singleRuleLines(rule, d.credit))); // v4.27 UI：重點框取代小字說明
-  { const sn = (noticeData().cat || {})['專項課']; if (sn) list.appendChild(noticeBox(sn)); } // v4.64：使用者自己寫的專項課須知，排在系統說明下面
+  // v4.67（12/7 Imperfect）：專項課的說明跟球敘一樣 — 內部網頁「報名須知」有寫專項課那一份就顯示那一份（整段取代），沒寫才顯示系統內建的
+  { const sn = (noticeData().cat || {})['專項課'];
+    if (sn) { const nb = noticeBox(sn); if (d.credit > 0) nb.appendChild(el('div', { class: 'ln' }, [el('span', { class: 'ic', text: '💰' }), el('div', {}, [tx('你有課程抵用金 '), mk(money(d.credit)), tx('，報名時自動折抵。')])])); list.appendChild(nb); }
+    else list.appendChild(ruleBox('📋 專項課怎麼上？報名前請先看', singleRuleLines(rule, d.credit))); }
   // S1：還沒設定程度的新朋友 → 建議先參加球敘或新手場
   const lv = ((app.init && app.init.student) || {}).程度;
   if (!lv) {
@@ -2552,8 +2554,8 @@ function openConfirm(it, court, payload, pv) {
   const rkWant = {};
   const rkLeft = rk ? (rk.left < 0 ? Infinity : rk.left) : 0;
   if (court) list.appendChild(spotBox('🎾', '報名球面：' + court.name, '到場請到這一面報到', false)); // v4.27 UI
-  if (it.single) { const rule = (signupState.data && signupState.data.singleRule) || { min: 3, small: 4, max: 6, days: 3, time: '12:00' }; list.appendChild(ruleBox('📋 送出前請確認上課方式', it.small === false ? singleRuleLines(rule, 0).filter((x, i) => x && i !== 2) : singleRuleLines(rule, 0))); }
-  const nt = noticeOf(it); // v4.64：送出前再看一次這個活動的報名須知（專項課排在系統的上課方式說明下面）
+  const nt = noticeOf(it); // v4.64：送出前再看一次這個活動的報名須知；v4.67：專項課有寫須知（活動的或類別的）就只顯示寫的，沒寫才顯示系統內建的上課方式
+  if (it.single && !nt) { const rule = (signupState.data && signupState.data.singleRule) || { min: 3, small: 4, max: 6, days: 3, time: '12:00' }; list.appendChild(ruleBox('📋 送出前請確認上課方式', it.small === false ? singleRuleLines(rule, 0).filter((x, i) => x && i !== 2) : singleRuleLines(rule, 0))); }
   if (nt) list.appendChild(noticeBox(nt));
   const rkActive = () => pv.results.filter((x) => x.status === '已報名').reduce((a, x) => a + (rkWant[x.id] || 0), 0);
   let paySum = () => {};
