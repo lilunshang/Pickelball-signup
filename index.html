@@ -688,7 +688,28 @@ const app = { idToken: '', params: {}, init: null, src: '', friend: null, view: 
 // v4.35：開啟計時 — 手機端各段花多久（從網頁開始載入算起，毫秒），開完頁後在背景回報一次（不擋畫面）
 //   伺服器 init 回傳 perf＝1 才回報（指令碼屬性 PERF_LOG＝off 可關閉）；送出類動作（報名、取消…）也回報來回時間
 // ================================================================
-const APP_VER = '4.71';
+const APP_VER = '4.72';
+/*RULES:ruleOffsetCalc_ — Rules.gs 的原文，不要直接改這裡（改 功能\tools\shared\Rules.gs，測試會比對）*/
+function ruleOffsetCalc_(first, o) {
+  const x = o || {};
+  const pos = function (v) { const n = Number(v); return n > 0 ? n : 0; };
+  const fee = pos(x.fee);
+  const extra = pos(x.extra);
+  const face = pos(x.coupon);
+  const bal = pos(x.bal);
+  const total = fee + extra;
+  let cp = 0;
+  let cr = 0;
+  if (first === 'credit') {
+    cr = x.credit ? Math.min(bal, total) : 0;
+    cp = Math.min(face, Math.max(0, fee - Math.max(0, cr - extra)));
+  } else {
+    cp = Math.min(face, fee);
+    cr = x.credit ? Math.min(bal, total - cp) : 0;
+  }
+  return { coupon: cp, credit: cr, due: total - cp - cr };
+}
+/*RULES:END*/
 
 // v4.60：網頁主機上的公開快照（排程每 15 分鐘從伺服器上傳 snapshot.json；沒有任何學員名單或個人資料）
 //   回傳與 quick pub 相同格式；沒有檔、格式不對、超過 12 小時或逾時 → null
@@ -2589,24 +2610,30 @@ function openConfirm(it, court, payload, pv) {
   // v4.0：課程抵用金（付款人＝本人；確認畫面可取消勾選）
   const bal = signupState.data ? Number(signupState.data.credit) || 0 : 0; // v4.4：球敘也能折抵
   let useCredit = bal > 0;
-  const creditAuto = !(signupState.data && signupState.data.creditAuto === false); // v4.68：伺服器 CONFIG.CREDIT_AUTO
+  const creditAuto = !(signupState.data && signupState.data.creditAuto === false); // v4.68：規則 credit.auto
+  const offsetFirst = signupState.data && signupState.data.offsetFirst === 'credit' ? 'credit' : 'coupon'; // v4.72：規則 credit.order
   let creditNote = null;
   let payBox = null;
-  // v4.44：簽到折價券（這個據點的球敘自動折抵，一人一張、先用快到期的；先折價券、再抵用金）
+  let cpNote = null;
+  // v4.44：簽到折價券（這個據點的球敘，一人一張、先用快到期的）；v4.51：球敘券＝整場球敘費
   const cpDay = String(it.day || it.dateKey || it.sortKey || '').slice(0, 10);
-  const cpFaces = it.kind === '球敘' && signupState.data ? (signupState.data.coupons || []).filter((c) => (!c.venueId || c.venueId === it.venueId) && (!c.exp || !/^\d{4}-\d{2}-\d{2}$/.test(cpDay) || cpDay <= c.exp)).map((c) => (c.game ? fee : c.face)).slice(0, n) : []; // v4.51：球敘券＝整場球敘費
-  const cpSum = cpFaces.reduce((a, f) => a + Math.min(Number(f) || 0, fee), 0);
-  const sumEl = el('div', { class: 'sum', text: money(Math.max(0, fee * n - cpSum)) });
+  const cpFaces = it.kind === '球敘' && signupState.data ? (signupState.data.coupons || []).filter((c) => (!c.venueId || c.venueId === it.venueId) && (!c.exp || !/^\d{4}-\d{2}-\d{2}$/.test(cpDay) || cpDay <= c.exp)).map((c) => (c.game ? fee : c.face)).slice(0, n) : [];
+  const sumEl = el('div', { class: 'sum', text: money(fee * n) });
+  // v4.72：每個人怎麼折（券、抵用金、還要付多少）用 Rules.gs 的 ruleOffsetCalc_ 算（下面是原文，伺服器實際折抵用同一份規則）
   paySum = () => {
-    const rkFee = rk ? rkActive() * rk.fee : 0;
-    const base = Math.max(0, fee * n - cpSum) + rkFee;
-    const used = useCredit ? Math.min(bal, base) : 0;
-    sumEl.textContent = money(Math.max(0, base - used));
-    if (creditNote) creditNote.textContent = '💰 課程抵用金自動折抵 ' + money(used) + '（目前餘額 ' + money(bal) + (bal > used ? '，折抵後還剩 ' + money(bal - used) : '') + '）' + (base - used <= 0 ? '，這次不用另外付款。' : '');
-    if (payBox) payBox.classList.toggle('hidden', creditAuto && useCredit && base - used <= 0); // v4.68：抵用金付清就不用選付款方式
+    let left = bal; let used = 0; let cp = 0; let cpN = 0; let due = 0;
+    pv.results.filter((x) => x.status === '已報名').forEach((x, i) => {
+      const r = ruleOffsetCalc_(offsetFirst, { fee: fee, extra: rk ? (rkWant[x.id] || 0) * rk.fee : 0, coupon: cpFaces[i] || 0, bal: left, credit: useCredit });
+      left -= r.credit; used += r.credit; cp += r.coupon; due += r.due;
+      if (r.coupon > 0) cpN += 1;
+    });
+    sumEl.textContent = money(due);
+    if (cpNote) { cpNote.classList.toggle('hidden', !(cp > 0)); cpNote.textContent = '🎟 折價券／球敘券已自動折抵 ' + money(cp) + (cpN > 1 ? '（' + cpN + ' 張）' : '') + '，原價 ' + money(fee * n); }
+    if (creditNote) creditNote.textContent = '💰 課程抵用金自動折抵 ' + money(used) + '（目前餘額 ' + money(bal) + (bal > used ? '，折抵後還剩 ' + money(bal - used) : '') + '）' + (due <= 0 ? '，這次不用另外付款。' : '');
+    if (payBox) payBox.classList.toggle('hidden', due <= 0); // v4.68／v4.72：折完不用付錢就不用選付款方式
   };
   if (fee && n) list.appendChild(el('div', { class: 'plan' }, [el('div', { class: 'note', text: '應繳' + (it.kind === '課程' && it.preopen ? '首堂' : '') + (multi ? '（' + n + ' 人）' : '') }), sumEl]));
-  if (fee && n && cpSum > 0) list.appendChild(el('div', { class: 'note', style: 'padding:6px 0', text: '🎟 折價券／球敘券已自動折抵 ' + money(cpSum) + (cpFaces.length > 1 ? '（' + cpFaces.length + ' 張）' : '') + '，原價 ' + money(fee * n) }));
+  if (fee && n && cpFaces.length) { cpNote = el('div', { class: 'note hidden', style: 'padding:6px 0' }); list.appendChild(cpNote); }
   if (fee && n && bal > 0) {
     if (creditAuto) {
       // v4.68（12/7 Imperfect）：有抵用金一律先折抵（不能取消）；折完還有差額才選付款方式
@@ -2636,7 +2663,7 @@ function openConfirm(it, court, payload, pv) {
     payBox = el('div', { class: 'pay-opts', id: 'cfPayBox' }, [el('div', { style: 'font-weight:700', text: '付款方式' })].concat(boxes.map((b) => b.lab)).concat([el('div', { class: 'note warn', text: '選現場付現金，不能來請在開始前到「我的報名」取消，把名額讓給其他球友。' })]));
     list.appendChild(payBox);
   }
-  if (fee && n && bal > 0) paySum();
+  if (fee && n) paySum();
   if (it.single) list.appendChild(el('div', { class: 'note', style: 'margin-top:8px;white-space:pre-line', text: it.formed ? '這堂已確定開課。' : '這堂 ' + (it.decideText || '上課前 ' + RL.days + ' 天') + ' 決定是否開課。' }));
   // v4.51：專項課要勾選同意請假規則才能送出
   let agreeCb = null;
