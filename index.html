@@ -688,7 +688,7 @@ const app = { idToken: '', params: {}, init: null, src: '', friend: null, view: 
 // v4.35：開啟計時 — 手機端各段花多久（從網頁開始載入算起，毫秒），開完頁後在背景回報一次（不擋畫面）
 //   伺服器 init 回傳 perf＝1 才回報（指令碼屬性 PERF_LOG＝off 可關閉）；送出類動作（報名、取消…）也回報來回時間
 // ================================================================
-const APP_VER = '4.62';
+const APP_VER = '4.64';
 
 // v4.60：網頁主機上的公開快照（排程每 15 分鐘從伺服器上傳 snapshot.json；沒有任何學員名單或個人資料）
 //   回傳與 quick pub 相同格式；沒有檔、格式不對、超過 12 小時或逾時 → null
@@ -809,6 +809,21 @@ function ruleBox(title, lines) {
 }
 function mk(t) { return el('mark', { text: t }); }
 function tx(t) { return document.createTextNode(t); }
+/** v4.64（12/7 業主）：球敘開團說明 — 選球面報名的那一頁、送出前的確認頁都顯示（文字照業主提供的） */
+//   內容由使用者在內部網頁「課程設定 → 報名須知」維護（伺服器回傳 notices）；伺服器還沒給的時候用這份內建的球敘開團說明
+const NOTICE_FALLBACK = { cat: { 球敘: { title: '📢 球敘開團說明', agree: false, text: '為提供大家穩定的打球及練習空間，本團球敘不設最低開團人數，即使只有一人報名，也會照常開團。\n若當日報名人數較少，可將球敘作為自主練習、雙人對練或技術交流的時間，不一定以正式對打為主。\n請留意，球敘不保證每場皆有足夠人數進行雙打，也不包含教練指導服務，請評估自身需求後再行報名。\n無論人多人少，都能享受屬於自己的匹克球時光！' } }, act: {} };
+function noticeData() { return (signupState.data && signupState.data.notices) || NOTICE_FALLBACK; }
+function noticeKind(it) { return it.single ? '專項課' : Array.isArray(it.courts) ? '球敘' : '期制課'; }
+/** 這個活動的報名須知：活動自己有寫就用活動的，沒有就用類別的；都沒有＝null */
+function noticeOf(it) {
+  const n = noticeData();
+  const kind = noticeKind(it);
+  const key = kind === '球敘' ? 'g:' + (it.typeId || '') : kind === '專項課' ? 's:' + (it.specId || '') : 't:' + (it.tplId || '');
+  return ((n.act || {})[key]) || ((n.cat || {})[kind]) || null;
+}
+function noticeBox(n) {
+  return ruleBox(n.title || '📋 報名須知', String(n.text || '').split(/\n+/).map((s) => s.trim()).filter(Boolean).map((s) => ['・', s]));
+}
 /** 專項課上課方式說明（報名頁上方、確認頁共用） */
 function singleRuleLines(rule, credit) {
   const small = rule.small || 4;
@@ -1706,7 +1721,7 @@ function soonItems() {
     const f = g.form;
     if (!f || !f.min || f.at <= now || f.at - now > lim) return;
     const s = gatherSeats(g);
-    const have = s.count + (f.out || 0); // v4.33：名單外報名也算
+    const have = s.own + (f.out || 0); // v4.33：名單外報名也算（v4.64：s.count 已含名單外，這裡用 own 才不會算兩次）
     if (s.full || have >= f.min) return;
     out.push({ it: g, kind: 'gathering', need: f.min - have, have: have, min: f.min, at: f.at, atText: f.atText + ' 確認成團', unit: '成團' });
   });
@@ -1733,7 +1748,7 @@ function joinItems() {
     const s = gatherSeats(g);
     if (s.full) return;
     const f = g.form;
-    const reached = f && f.min && s.count + (f.out || 0) >= f.min;
+    const reached = f && f.min && s.own + (f.out || 0) >= f.min;
     if (!g.formed && !reached) return;
     out.push({ it: g, kind: 'gathering', have: s.count, cap: s.seats || 0 });
   });
@@ -2080,7 +2095,9 @@ function gatherSeats(g) {
   let seats = g.seats;
   if (seats === undefined) seats = courts.some((ct) => !ct.cap) ? null : courts.reduce((a, ct) => a + ct.cap, 0);
   const full = courts.length ? courts.every((ct) => ct.full) : false;
-  return { count: count, seats: seats, full: full };
+  // v4.64（12/7）：名單外報名（其他管道、現場）佔名額 — 顯示時算進已報名與上限（伺服器給的 seats 已經扣掉他們）；own＝只算系統裡報名的人
+  const out = Math.max(0, Number(g.out) || 0);
+  return { count: count + out, seats: seats ? seats + out : seats === 0 && out ? out : seats, full: full, out: out, own: count };
 }
 /** 這場球敘的報名狀態（報名對象裡有人報了就顯示） */
 function gatherMineBadge(g) {
@@ -2108,7 +2125,7 @@ function gatherCard(g) {
   const w = splitWhen(g.timeLabel || g.when);
   const typeName = g.typeLabel || g.title;
   const s = gatherSeats(g);
-  const seatText = s.full ? '已額滿（可候補）' : '已報名 ' + s.count + (s.seats ? '／' + s.seats : '') + (s.seats ? '・剩 ' + Math.max(0, s.seats - s.count) + ' 位' : '');
+  const seatText = s.full ? '已額滿（可候補）' : '已報名 ' + s.count + (s.seats ? '／' + s.seats : '') + (s.seats ? '・剩 ' + Math.max(0, s.seats - s.count) + ' 位' : '') + (s.out ? '（含其他管道 ' + s.out + ' 人）' : '');
   const pick = el('button', { class: 'act' + (s.full ? ' alt' : ''), type: 'button', text: (g.courts || []).length > 1 ? '選擇球面' : s.full ? '排候補' : '報名' });
   pick.addEventListener('click', () => { signupState.only = g.id; renderSignup(); window.scrollTo(0, 0); });
   return el('div', { class: 'item gcard' }, [
@@ -2135,10 +2152,11 @@ function renderGatherCourts(g, hasOthers) {
     el('div', { class: 'm', text: gatherFeeLine(g) + (g.cashOk ? '' : '・先付款') }), // v4.52
     g.typeDesc ? el('div', { class: 'note', style: 'margin-top:6px;white-space:pre-line', text: g.typeDesc }) : null,
     el('div', { class: 'foot' }, [
-      el('span', { class: 'seat' + (s.full ? ' full' : ''), text: s.full ? '已額滿（可候補）' : '已報名 ' + s.count + (s.seats ? '／' + s.seats : '') }),
+      el('span', { class: 'seat' + (s.full ? ' full' : ''), text: s.full ? '已額滿（可候補）' : '已報名 ' + s.count + (s.seats ? '／' + s.seats : '') + (s.out ? '（含其他管道 ' + s.out + ' 人）' : '') }),
       shareButton(shareOf(g)),
     ]),
   ]));
+  { const nt = noticeOf(g); if (nt) list.appendChild(noticeBox(nt)); } // v4.64：報名前的須知
   list.appendChild(el('div', { class: 'step', style: 'margin:14px 2px 8px', text: (g.courts || []).length > 1 ? '選擇球面' : '球面與名單' }));
   list.appendChild(el('div', { class: 'note', style: 'margin:0 2px 10px', text: '報名後，您的 LINE 名稱與頭像會顯示在該面的成員名單中。' }));
   // v4.18：幫家人報名時，自己報的那一面排第一（預設同一面）
@@ -2161,6 +2179,7 @@ function renderSingleTab() {
   const all = itemsOfTab().slice().sort((a, b) => (a.sortKey < b.sortKey ? -1 : 1));
   const rule = d.singleRule || { min: 3, small: 4, max: 6, days: 3, time: '12:00' };
   list.appendChild(ruleBox('📋 專項課怎麼上？報名前請先看', singleRuleLines(rule, d.credit))); // v4.27 UI：重點框取代小字說明
+  { const sn = (noticeData().cat || {})['專項課']; if (sn) list.appendChild(noticeBox(sn)); } // v4.64：使用者自己寫的專項課須知，排在系統說明下面
   // S1：還沒設定程度的新朋友 → 建議先參加球敘或新手場
   const lv = ((app.init && app.init.student) || {}).程度;
   if (!lv) {
@@ -2534,6 +2553,8 @@ function openConfirm(it, court, payload, pv) {
   const rkLeft = rk ? (rk.left < 0 ? Infinity : rk.left) : 0;
   if (court) list.appendChild(spotBox('🎾', '報名球面：' + court.name, '到場請到這一面報到', false)); // v4.27 UI
   if (it.single) { const rule = (signupState.data && signupState.data.singleRule) || { min: 3, small: 4, max: 6, days: 3, time: '12:00' }; list.appendChild(ruleBox('📋 送出前請確認上課方式', it.small === false ? singleRuleLines(rule, 0).filter((x, i) => x && i !== 2) : singleRuleLines(rule, 0))); }
+  const nt = noticeOf(it); // v4.64：送出前再看一次這個活動的報名須知（專項課排在系統的上課方式說明下面）
+  if (nt) list.appendChild(noticeBox(nt));
   const rkActive = () => pv.results.filter((x) => x.status === '已報名').reduce((a, x) => a + (rkWant[x.id] || 0), 0);
   let paySum = () => {};
   pv.results.forEach((x) => {
@@ -2603,6 +2624,12 @@ function openConfirm(it, court, payload, pv) {
     agreeCb = el('input', { type: 'checkbox' });
     list.appendChild(el('label', { class: 'cf-credit', style: 'margin-top:8px' }, [agreeCb, el('span', { text: '我已了解並同意上方的上課方式與請假規則' })]));
   }
+  // v4.64：報名須知設了「要勾選同意」→ 勾了才能送出
+  let agreeNt = null;
+  if (nt && nt.agree && go.length) {
+    agreeNt = el('input', { type: 'checkbox' });
+    list.appendChild(el('label', { class: 'cf-credit', style: 'margin-top:8px' }, [agreeNt, el('span', { text: '我已閱讀並同意上方的報名須知' })]));
+  }
   if (go.length && !n) list.appendChild(el('div', { class: 'note', style: 'margin-top:6px', text: '候補中暫不需付款，遞補時會通知。' }));
   const btn = $('btnConfirm');
   btn.disabled = !go.length;
@@ -2622,6 +2649,8 @@ function openConfirm(it, court, payload, pv) {
   btn.onclick = async () => {
     if (agreeCb && !agreeCb.checked) { toast('請先勾選同意請假規則'); return agreeCb.focus(); } // v4.51
     if (agreeCb) payload.agreeLeave = true;
+    if (agreeNt && !agreeNt.checked) { toast('請先勾選同意報名須知'); return agreeNt.focus(); } // v4.64
+    if (agreeNt) payload.agreeNotice = true;
     if (pv.needPhone) {
       const phone = normalizePhone($('cf_phone').value);
       if (!phoneOk(phone)) { phoneField.classList.add('invalid'); return $('cf_phone').focus(); }
@@ -2669,7 +2698,8 @@ function signupDone(it, court, d) {
   delete app.mem.courses; delete app.mem['g:today']; // v3.10：報名後這兩頁下次開啟時背景更新
   const myBtn = { label: '查看我的報名', fn: () => route('my') };
   // v4.19：這次報名有應繳 → 完成頁多「我已轉帳・回報付款」（只勾這次的報名）
-  const payIds = results.filter((x) => x.status === '已報名' && x.amount > 0 && !x.cash) // v4.52：現場付現金不顯示回報付款.map((x) => x.signupId || (results.length === 1 ? d.signupId : '')).filter(Boolean);
+  // v4.52：現場付現金不顯示回報付款；v4.63：v4.52 的註解寫在同一行中間，把後面的 .map().filter() 吃掉了 → 回報付款頁沒有自動勾、送出鍵按不了
+  const payIds = results.filter((x) => x.status === '已報名' && x.amount > 0 && !x.cash).map((x) => x.signupId || (results.length === 1 ? d.signupId : '')).filter(Boolean);
   const payFn = payIds.length && d.my ? () => openPay(payIds, d.my) : null;
   const done = results.filter((x) => x.status);
   const share = { kind: it.kind, id: it.id, title: it.title, when: it.timeLabel || it.when, venue: it.venue };
