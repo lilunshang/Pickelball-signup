@@ -688,7 +688,7 @@ const app = { idToken: '', params: {}, init: null, src: '', friend: null, view: 
 // v4.35：開啟計時 — 手機端各段花多久（從網頁開始載入算起，毫秒），開完頁後在背景回報一次（不擋畫面）
 //   伺服器 init 回傳 perf＝1 才回報（指令碼屬性 PERF_LOG＝off 可關閉）；送出類動作（報名、取消…）也回報來回時間
 // ================================================================
-const APP_VER = '4.73';
+const APP_VER = '4.74';
 /*RULES:ruleOffsetCalc_ — Rules.gs 的原文，不要直接改這裡（改 功能\tools\shared\Rules.gs，測試會比對）*/
 function ruleOffsetCalc_(first, o) {
   const x = o || {};
@@ -2769,6 +2769,7 @@ function signupDone(it, court, d) {
       lines.push('');
       lines.push((x.kind === '首堂' ? '首堂費用 ' : '應繳 ') + money(x.amount) + (x.deadline ? '，請於 ' + x.deadline + ' 前完成付款。' : '。') + releaseText(x.release));
       if (app.init.paymentInfo) lines.push(app.init.paymentInfo);
+      if (payFn) lines.push('', '轉帳後請按下方「我已轉帳・回報付款」填帳號末五碼。沒有回報，系統會當作還沒付款。'); // v4.74
       if (x.kind === '首堂') lines.push('成班後會再通知開課日期與尾款。');
     } else if (x.creditUsed) lines.push('費用已付清。');
     if (it.single && !it.formed) lines.push('', (it.decideText || '上課前 3 天') + ' 依已付款人數決定是否開課，結果會用 LINE 通知你。');
@@ -2805,6 +2806,7 @@ function signupDone(it, court, d) {
     lines.push('');
     lines.push('合計應繳 ' + money(total) + (deadline ? '，請於 ' + deadline + ' 前完成付款。' : '。') + releaseText(release));
     if (app.init.paymentInfo) lines.push(app.init.paymentInfo);
+    if (payFn) lines.push('', '轉帳後請按下方「我已轉帳・回報付款」填帳號末五碼。沒有回報，系統會當作還沒付款。'); // v4.74
   }
   const allWait = done.every((x) => x.status !== '已報名');
   showDone(allWait ? '已加入候補' : '報名完成', lines.join('\n'), { icon: allWait ? '⏳' : '✓', wait: allWait, next: myBtn, pay: payFn, share: share, spot: court && !allWait ? ['🎾', '球面：' + court.name, '已報名的人都在這一面'] : null,
@@ -2888,6 +2890,20 @@ function renderMy(d, stale) {
   $('friendStrip').classList.toggle('hidden', app.friend !== false);
   setViewStale('viewMy', stale);
   show('viewMy', '我的報名');
+  if (app.params && app.params.pay) setTimeout(() => payDeep(stale), 0); // v4.74
+}
+/**
+ * v4.74：通知卡片的「我已轉帳・回報付款」→ 連結帶 pay＝報名ID，開完我的報名直接進回報付款，並勾好那一場（同一場一起報的家人也勾）
+ * pay＝1：全部未付都勾。那筆已回報／已付清／已取消 → 留在我的報名（畫面上看得到狀態）。只做一次
+ */
+function payDeep(stale) {
+  const sid = app.params && app.params.pay;
+  if (!sid || stale || app.view !== 'viewMy') return; // 先畫的是上次的資料 → 等最新資料畫好再開（不然最新資料回來會把畫面蓋回我的報名）
+  app.params.pay = '';
+  const list = myState.owing || [];
+  const t = list.find((it) => it.signupId === sid);
+  if (!list.length || (sid !== '1' && !t)) return;
+  openPay(t ? list.filter((it) => it.type === t.type && it.id === t.id).map((it) => it.signupId) : null);
 }
 
 // ================================================================
