@@ -339,6 +339,13 @@
   .cash-note { margin-top: 6px; background: var(--gold-bg); color: #5c3c0b; border-radius: 8px; padding: 8px 10px; font-size: 14px; }
   .cf-credit { display: flex; gap: 8px; align-items: center; font-size: 14px; padding: 10px 0; border-top: 1px solid #edf1ef; }
   .cf-credit input { accent-color: var(--green); width: 18px; height: 18px; margin: 0; flex: 0 0 auto; }
+  /* v4.79：折扣碼 */
+  .cf-promo { padding: 10px 0; border-top: 1px solid #edf1ef; font-size: 14px; }
+  .cf-promo-row { display: flex; gap: 8px; margin-top: 6px; }
+  .cf-promo-row input { flex: 1 1 auto; min-width: 0; height: 40px; padding: 0 10px; border: 1px solid #cfd8d4; border-radius: 8px; font-size: 16px; text-transform: uppercase; letter-spacing: .5px; }
+  .cf-promo-row button { flex: 0 0 auto; height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--green); background: #fff; color: var(--green); font-weight: 700; font-size: 14px; }
+  .cf-promo-row button:disabled { opacity: .5; }
+  .cf-promo .ok { color: var(--green); font-weight: 700; }
   /* v4.3：租球拍支數 */
   .rk { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
   .rk button { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--green); background: #fff; color: var(--green-dark); font-size: 17px; font-weight: 700; line-height: 1; padding: 0; }
@@ -688,14 +695,16 @@ const app = { idToken: '', params: {}, init: null, src: '', friend: null, view: 
 // v4.35：開啟計時 — 手機端各段花多久（從網頁開始載入算起，毫秒），開完頁後在背景回報一次（不擋畫面）
 //   伺服器 init 回傳 perf＝1 才回報（指令碼屬性 PERF_LOG＝off 可關閉）；送出類動作（報名、取消…）也回報來回時間
 // ================================================================
-const APP_VER = '4.76';
+const APP_VER = '4.79';
 /*RULES:ruleOffsetCalc_ — Rules.gs 的原文，不要直接改這裡（改 功能\tools\shared\Rules.gs，測試會比對）*/
 function ruleOffsetCalc_(first, o) {
   const x = o || {};
   const pos = function (v) { const n = Number(v); return n > 0 ? n : 0; };
-  const fee = pos(x.fee);
+  const fee0 = pos(x.fee);
   const extra = pos(x.extra);
-  const face = pos(x.coupon);
+  const pr = Math.min(pos(x.promo), fee0); // v8：折扣碼固定最先折，只折活動費
+  const fee = fee0 - pr;
+  const face = pr && x.promoSolo ? 0 : pos(x.coupon); // 一次只用一種：用了折扣碼就不套券
   const bal = pos(x.bal);
   const total = fee + extra;
   let cp = 0;
@@ -707,7 +716,7 @@ function ruleOffsetCalc_(first, o) {
     cp = Math.min(face, fee);
     cr = x.credit ? Math.min(bal, total - cp) : 0;
   }
-  return { coupon: cp, credit: cr, due: total - cp - cr };
+  return { promo: pr, coupon: cp, credit: cr, due: total - cp - cr };
 }
 /*RULES:END*/
 
@@ -2615,23 +2624,65 @@ function openConfirm(it, court, payload, pv) {
   let creditNote = null;
   let payBox = null;
   let cpNote = null;
+  // v4.79：折扣碼（按「套用」才向伺服器確認；確認過的金額才帶進下面的試算）
+  let promoSt = null; // { code, name, solo, per: { 學員ID: 折多少 }, skip: [不能用的人的說明] }
+  let promoNote = null;
+  let promoInput = null;
+  const promoClean = (v) => String(v || '').replace(/\s+/g, '').toUpperCase();
   // v4.44：簽到折價券（這個據點的球敘，一人一張、先用快到期的）；v4.51：球敘券＝整場球敘費
   const cpDay = String(it.day || it.dateKey || it.sortKey || '').slice(0, 10);
   const cpFaces = it.kind === '球敘' && signupState.data ? (signupState.data.coupons || []).filter((c) => (!c.venueId || c.venueId === it.venueId) && (!c.exp || !/^\d{4}-\d{2}-\d{2}$/.test(cpDay) || cpDay <= c.exp)).map((c) => (c.game ? fee : c.face)).slice(0, n) : [];
   const sumEl = el('div', { class: 'sum', text: money(fee * n) });
   // v4.72：每個人怎麼折（券、抵用金、還要付多少）用 Rules.gs 的 ruleOffsetCalc_ 算（下面是原文，伺服器實際折抵用同一份規則）
   paySum = () => {
-    let left = bal; let used = 0; let cp = 0; let cpN = 0; let due = 0;
-    pv.results.filter((x) => x.status === '已報名').forEach((x, i) => {
-      const r = ruleOffsetCalc_(offsetFirst, { fee: fee, extra: rk ? (rkWant[x.id] || 0) * rk.fee : 0, coupon: cpFaces[i] || 0, bal: left, credit: useCredit });
-      left -= r.credit; used += r.credit; cp += r.coupon; due += r.due;
+    let left = bal; let used = 0; let cp = 0; let cpN = 0; let due = 0; let pr = 0;
+    pv.results.filter((x) => x.status === '已報名').forEach((x) => {
+      // v4.79：折扣碼最先折；用了折扣碼的人不套券（規則），券留給下一位
+      const r = ruleOffsetCalc_(offsetFirst, { fee: fee, extra: rk ? (rkWant[x.id] || 0) * rk.fee : 0, coupon: cpFaces[cpN] || 0, bal: left, credit: useCredit, promo: promoSt ? promoSt.per[x.id] || 0 : 0, promoSolo: promoSt ? promoSt.solo : false });
+      left -= r.credit; used += r.credit; cp += r.coupon; due += r.due; pr += r.promo;
       if (r.coupon > 0) cpN += 1;
     });
     sumEl.textContent = money(due);
+    if (promoNote && promoSt) {
+      const held = pv.results.filter((x) => x.status === '候補' && promoSt.per[x.id]).length;
+      promoNote.className = 'note ok';
+      promoNote.textContent = '🏷 折扣碼 ' + promoSt.code + (promoSt.name ? '（' + promoSt.name + '）' : '') + (pr > 0 ? ' 已折抵 ' + money(pr) + '，原價 ' + money(fee * n) : '') + (held ? (pr > 0 ? '；' : ' ') + '候補的 ' + held + ' 位遞補時會折' : '') + (promoSt.skip.length ? '\n' + promoSt.skip.join('\n') : '') + (promoSt.solo && cpFaces.length ? '\n用了折扣碼，這次不會用到折價券／球敘券（券留到下次）。' : '');
+      promoNote.style.whiteSpace = 'pre-line';
+    }
     if (cpNote) { cpNote.classList.toggle('hidden', !(cp > 0)); cpNote.textContent = '🎟 折價券／球敘券已自動折抵 ' + money(cp) + (cpN > 1 ? '（' + cpN + ' 張）' : '') + '，原價 ' + money(fee * n); }
     if (creditNote) creditNote.textContent = '💰 課程抵用金自動折抵 ' + money(used) + '（目前餘額 ' + money(bal) + (bal > used ? '，折抵後還剩 ' + money(bal - used) : '') + '）' + (due <= 0 ? '，這次不用另外付款。' : '');
     if (payBox) payBox.classList.toggle('hidden', due <= 0); // v4.68／v4.72：折完不用付錢就不用選付款方式
   };
+  // v4.79：折扣碼欄位（規則 promo.on 開、這個活動要付費、有人會報上或候補才出現）
+  if (signupState.data && signupState.data.promoOn && fee > 0 && go.length) {
+    promoInput = el('input', { type: 'text', id: 'cfPromo', placeholder: '有折扣碼請輸入', autocomplete: 'off', autocapitalize: 'characters', maxlength: '30' });
+    const pBtn = el('button', { type: 'button', id: 'cfPromoGo', text: '套用' });
+    promoNote = el('div', { class: 'note hidden', id: 'cfPromoNote', style: 'padding-top:6px' });
+    const promoApply = async () => {
+      const code = promoClean(promoInput.value);
+      promoInput.value = code;
+      if (!code) { promoSt = null; promoNote.className = 'note hidden'; if (fee && n) paySum(); return; }
+      pBtn.disabled = true; pBtn.textContent = '確認中…';
+      let r = null;
+      try { r = await callGas({ action: 'signupPreview', type: it.kind, targetId: it.id, courtId: court ? court.id : '', forIds: ids, promo: code }, 20000); } catch (e) { r = null; }
+      pBtn.disabled = false; pBtn.textContent = '套用';
+      const p = r && r.ok ? r.promo : null;
+      promoSt = null;
+      if (!p) { promoNote.className = 'note warn'; promoNote.textContent = (r && r.message) || '現在沒辦法確認折扣碼，請再按一次「套用」。'; }
+      else if (!p.ok) { promoNote.className = 'note warn'; promoNote.textContent = '✗ ' + p.msg; }
+      else {
+        promoSt = { code: p.code, name: p.name || '', solo: !!p.solo, per: {}, skip: [] };
+        (p.per || []).forEach((x) => { if (x.ok) promoSt.per[x.id] = x.amount; else promoSt.skip.push('・' + (x.id === myId() ? '我' : personName(x.id)) + '不能用：' + x.msg); });
+        promoNote.className = 'note ok';
+        promoNote.textContent = '🏷 折扣碼 ' + p.code + ' 可以用';
+      }
+      if (fee && n) paySum();
+    };
+    pBtn.addEventListener('click', promoApply);
+    promoInput.addEventListener('input', () => { if (promoSt && promoClean(promoInput.value) !== promoSt.code) { promoSt = null; promoNote.className = 'note warn'; promoNote.textContent = '折扣碼改過了，請再按一次「套用」。'; if (fee && n) paySum(); } });
+    list.appendChild(el('div', { class: 'cf-promo' }, [el('div', { style: 'font-weight:700', text: '折扣碼' }), el('div', { class: 'cf-promo-row' }, [promoInput, pBtn]), el('div', { class: 'note', style: 'padding-top:4px', text: '有折扣碼才要填：輸入後按「套用」，確認下面的金額有折再送出。' }), promoNote]));
+    if (app.promoLink) { promoInput.value = app.promoLink; promoApply(); } // 帶碼連結：自動填好並套用
+  }
   if (fee && n) list.appendChild(el('div', { class: 'plan' }, [el('div', { class: 'note', text: '應繳' + (it.kind === '課程' && it.preopen ? '首堂' : '') + (multi ? '（' + n + ' 人）' : '') }), sumEl]));
   if (fee && n && cpFaces.length) { cpNote = el('div', { class: 'note hidden', style: 'padding:6px 0' }); list.appendChild(cpNote); }
   if (fee && n && bal > 0) {
@@ -2703,6 +2754,9 @@ function openConfirm(it, court, payload, pv) {
       if (!phoneOk(phone)) { phoneField.classList.add('invalid'); return $('cf_phone').focus(); }
       payload.phone = phone;
     }
+    // v4.79：欄位裡有字但還沒套用 → 先擋（不然學員以為有折）
+    if (promoInput && promoClean(promoInput.value) && (!promoSt || promoSt.code !== promoClean(promoInput.value))) { toast('折扣碼還沒套用：請按「套用」，或把欄位清空'); return promoInput.focus(); }
+    if (promoSt) payload.promo = promoSt.code; else delete payload.promo;
     if (bal > 0) payload.useCredit = useCredit; // v4.0
     if (payCash && !(payBox && payBox.classList.contains('hidden'))) payload.payCash = true; else delete payload.payCash; // v4.52；v4.68 抵用金付清不送
     if (rk) payload.rackets = Object.assign({}, rkWant); // v4.3
@@ -2754,13 +2808,14 @@ function signupDone(it, court, d) {
     const x = done[0];
     const who = x.self ? '' : '【' + x.name + '】';
     if (x.status !== '已報名') {
-      return showDone('已加入候補', who + '目前候補第 ' + x.rank + ' 位。' + (it.kind === '球敘' ? '有人取消時會自動遞補，並在 LINE 通知你（遞補後需在期限內付款）。' : '候補中，暫不需付款，遞補時會通知您。'),
+      return showDone('已加入候補', who + '目前候補第 ' + x.rank + ' 位。' + (x.promoHeld ? '\n🏷 折扣碼' + (d.promoCode ? ' ' + d.promoCode : '') + ' 已保留，遞補上來時自動折 ' + money(x.promoHeld) + '。\n' : '') + (it.kind === '球敘' ? '有人取消時會自動遞補，並在 LINE 通知你（遞補後需在期限內付款）。' : '候補中，暫不需付款，遞補時會通知您。'),
         { icon: '⏳', wait: true, next: myBtn, share: share, friendText: '遞補成功時要在期限內付款，通知只會用 LINE 傳送。沒加入官方帳號會收不到，名額可能直接給下一位。' });
     }
     const lines = [who + it.title, it.timeLabel || it.when];
     if (x.rackets && (x.racketFree || it.kind === '課程')) lines.push('🏓 借球拍：已登記（免費，上課時在現場領取）'); // v4.39
     else if (x.rackets) lines.push('租球拍 ' + x.rackets + ' 支（' + money(x.racketFee) + '，已含在應繳）'); // v4.3
     if (x.credit) lines.push('已用先前已付款項折抵 ' + money(x.credit));
+    if (x.promoUsed) lines.push('🏷 已用折扣碼' + (d.promoCode ? ' ' + d.promoCode : '') + ' 折抵 ' + money(x.promoUsed)); // v4.79
     if (x.couponUsed) { lines.push('🎟 已用折價券折抵 ' + money(x.couponUsed)); dropCoupons(it, 1); } // v4.44
     if (x.creditUsed) lines.push('已用課程抵用金折抵 ' + money(x.creditUsed)); // v4.0
     if (x.creditUsed && signupState.data) signupState.data.credit = Math.max(0, (Number(signupState.data.credit) || 0) - x.creditUsed);
@@ -2794,6 +2849,10 @@ function signupDone(it, court, d) {
     else lines.push('－ ' + name + '：未報名（' + x.note + '）');
   });
   // v4.4：抵用金折抵合計（球敘多人報名時依勾選順序折抵）
+  const promoSum = results.reduce((a, x) => a + (x.promoUsed || 0), 0); // v4.79
+  if (promoSum) lines.push('', '🏷 已用折扣碼' + (d.promoCode ? ' ' + d.promoCode : '') + ' 折抵 ' + money(promoSum));
+  results.filter((x) => x.promoHeld).forEach((x) => lines.push('🏷 ' + (x.self ? '我' : x.name) + '：折扣碼已保留，遞補時折 ' + money(x.promoHeld)));
+  results.filter((x) => x.status && x.promoNote).forEach((x) => lines.push('🏷 ' + (x.self ? '我' : x.name) + '沒有折到：' + x.promoNote));
   const couponSum = results.reduce((a, x) => a + (x.couponUsed || 0), 0); // v4.44
   if (couponSum) { lines.push('', '🎟 已用折價券折抵 ' + money(couponSum)); dropCoupons(it, results.filter((x) => x.couponUsed).length); }
   const creditSum = results.reduce((a, x) => a + (x.creditUsed || 0), 0);
@@ -2870,8 +2929,11 @@ function renderMy(d, stale) {
   // v4.44：折價券（簽到後送的；報名同一個據點的球敘自動折抵）
   const cps = d.coupons || [];
   const cpText = cps.length ? '🎟 折價券／球敘券 ' + cps.length + ' 張\n' + cps.map((c) => '・' + (c.game ? '球敘券（免費一場球敘）' : money(c.face)) + (c.venue ? '｜' + c.venue + ' 球敘' : '') + (c.until ? '｜' + c.until + ' 以前的場次' : '')).join('\n') + '\n報名時自動折抵，每場用一張。' : ''; // v4.51
-  cr.textContent = [d.credit > 0 ? '課程抵用金餘額 ' + money(d.credit) + '\n報名課程或球敘時自動折抵，不設到期日；想退現請在聊天室留言給客服。' : '', cpText].filter(Boolean).join('\n\n');
-  cr.classList.toggle('hidden', !(d.credit > 0) && !cps.length);
+  // v4.79：折扣碼（怎麼用＋用過的）
+  const pms = d.promos || [];
+  const pmText = d.promoOn || pms.length ? '🏷 折扣碼\n' + (d.promoOn ? '報名時在確認畫面的「折扣碼」欄輸入、按「套用」，確認金額有折再送出。' + (RL.promoSolo === false ? '' : '用了折扣碼的那次不會同時用折價券／球敘券；') + '抵用金照常一起折。' : '') + (pms.length ? (d.promoOn ? '\n' : '') + pms.map((p) => '・' + (p.who ? '【' + p.who + '】' : '') + p.code + ' −' + p.amount + '｜' + [p.when, p.title].filter(Boolean).join(' ') + '｜' + p.state).join('\n') : '') : '';
+  cr.textContent = [d.credit > 0 ? '課程抵用金餘額 ' + money(d.credit) + '\n報名課程或球敘時自動折抵，不設到期日；想退現請在聊天室留言給客服。' : '', cpText, pmText].filter(Boolean).join('\n\n');
+  cr.classList.toggle('hidden', !(d.credit > 0) && !cps.length && !pmText);
   // v4.51：待補課（請假那堂已過、客服還沒排補課）
   const mkp = (d.makeupPending || []).filter((x) => myState.filter === 'all' || ((x.who && x.who.id) || myId()) === myState.filter);
   if (mkp.length) {
@@ -3034,7 +3096,7 @@ function myCard(it, hours) {
   let payWarn = false;
   if (it.status === '已報名') {
     if (it.private && !it.due && it.payerName) { payText = '由 ' + it.payerName + ' 付款・' + (it.payerDue && it.payerPaid >= it.payerDue ? '已付清' : '待付款'); } // v4.21：私人課程
-    else if (!it.due) payText = '免費';
+    else if (!it.due) payText = it.promo && it.promo.amount ? '折扣碼折抵，不用付款' : '免費';
     else if (it.payReport) payText = '已回報付款・待確認'; // v4.19：待確認也算已付，所以先判斷
     else if (it.paid >= it.due) payText = '已繳清';
     else if (it.cash) payText = '現場付現金 ' + money(it.due - it.paid); // v4.52：不算逾期、不催
@@ -3134,6 +3196,8 @@ function myCard(it, hours) {
     el('div', { class: 'm', text: meta }),
     spot,
     extra,
+    // v4.79：這筆報名用的折扣碼；自己取消算不算用掉照規則 promo.cancel.self 說明
+    it.promo && it.promo.amount ? el('div', { class: 'note', text: '🏷 折扣碼' + (it.promo.code ? ' ' + it.promo.code : '') + (it.status === '候補' ? '：遞補時折 ' : ' −') + it.promo.amount + (it.canCancel && it.status === '已報名' && RL.promoKeep !== false ? '（自己取消的話，這次的折扣碼算用掉）' : '') }) : null,
     it.sessions ? leaveBlock(it, hours) : null,
     el('div', { class: 'foot' }, [el('span', { class: 'seat' + (payWarn ? ' full' : ''), text: payText }), el('span', { style: 'display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end' }, actions)]),
   ]);
@@ -4027,6 +4091,7 @@ async function initCall(payload, quiet) {
 async function main() {
   app.params = Object.assign({}, START_PARAMS);
   app.src = String(app.params.src || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20);
+  app.promoLink = String(app.params.promo || '').replace(/\s+/g, '').toUpperCase().slice(0, 30); // v4.79：帶碼連結（…&promo=折扣碼）→ 確認畫面自動填好並套用
   const deep = !app.params.page && app.params.type && app.params.id;
   const page = app.params.page || (deep ? '' : 'signup');
   const wantsOptions = page === 'signup' || deep;
