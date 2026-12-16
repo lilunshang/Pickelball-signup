@@ -139,6 +139,9 @@
   /* v4.27 UI（11/12）：重點資訊醒目框（球面、場地）、規則說明框 */
   .spot { display: flex; align-items: center; gap: 8px; margin: 8px 0 2px; padding: 8px 12px; border-radius: 10px; background: #fff3c9; border: 1px solid #ecc85a; color: #4d3500; font-size: 17px; font-weight: 800; line-height: 1.35; }
   .spot .ic { font-size: 20px; flex: 0 0 auto; }
+  .owebox { margin: 8px 0 2px; padding: 10px 12px; border-radius: 10px; background: var(--warn-bg); border: 1px solid var(--warn); color: var(--text); font-size: 15px; line-height: 1.5; }
+  .owebox small { display: block; font-size: 13px; font-weight: 700; color: var(--warn); }
+  .owebox b { display: block; font-size: 24px; color: var(--warn); }
   .spot small { display: block; font-size: 13px; font-weight: 500; color: #7a5a12; }
   .spot.place { background: var(--green-light); border-color: #9fc4b2; color: var(--green-dark); font-size: 16px; }
   .spot.place small { color: var(--green-dark); }
@@ -695,7 +698,7 @@ const app = { idToken: '', params: {}, init: null, src: '', friend: null, view: 
 // v4.35：開啟計時 — 手機端各段花多久（從網頁開始載入算起，毫秒），開完頁後在背景回報一次（不擋畫面）
 //   伺服器 init 回傳 perf＝1 才回報（指令碼屬性 PERF_LOG＝off 可關閉）；送出類動作（報名、取消…）也回報來回時間
 // ================================================================
-const APP_VER = '4.81';
+const APP_VER = '4.82';
 /*RULES:ruleOffsetCalc_ — Rules.gs 的原文，不要直接改這裡（改 功能\tools\shared\Rules.gs，測試會比對）*/
 function ruleOffsetCalc_(first, o) {
   const x = o || {};
@@ -775,7 +778,43 @@ function busyHide() {
   $('busy').classList.add('hidden');
 }
 
+// ================================================================
+// v4.82：手機返回鍵（業主 12/16：按返回直接跳回官方帳號）
+//   每換到一個新畫面留一筆瀏覽紀錄；按返回＝回上一個畫面，回到最外層（分頁）才離開
+//   ・從底下分頁列切換：算換最外層，不累積 ・報名完成頁：返回直接回最外層（不回到已送出的確認頁）
+//   ・載入中畫面不算一頁
+// ================================================================
+const NAV = { stack: [], skip: 0, popping: false, tabClick: false };
+function navOnShow(view, title) {
+  if (NAV.popping || view === 'viewLoading') return;
+  const st = NAV.stack;
+  const before = st.length;
+  const top = st[before - 1];
+  if (top && top.view === view) { if (title) top.title = title; NAV.tabClick = false; return; }
+  let at = -1;
+  for (let i = before - 1; i >= 0; i--) if (st[i].view === view) { at = i; break; }
+  if (NAV.tabClick || !before) st.length = 0;                         // 分頁切換／第一個畫面＝最外層
+  else if (at >= 0) st.length = at;                                    // 回到走過的畫面
+  else if (view === 'viewDone' || view === 'viewError') st.length = 1; // 完成／錯誤：底下只留最外層
+  st.push({ view: view, title: title || '' });
+  NAV.tabClick = false;
+  const delta = st.length - Math.max(before, 1);
+  try {
+    if (delta > 0) for (let i = 0; i < delta; i++) history.pushState({ nav: st.length }, '');
+    else if (delta < 0) { NAV.skip += 1; history.go(delta); }
+  } catch (e) { /* 不能用瀏覽紀錄的環境：照舊 */ }
+}
+window.addEventListener('popstate', () => {
+  if (NAV.skip > 0) { NAV.skip -= 1; return; }
+  if (NAV.stack.length < 2) return;
+  NAV.stack.pop();
+  const to = NAV.stack[NAV.stack.length - 1];
+  NAV.popping = true;
+  try { show(to.view, to.title); } finally { NAV.popping = false; }
+});
+
 function show(view, title) {
+  navOnShow(view, title);
   const changed = app.view !== view;
   app.view = view;
   VIEWS.forEach((v) => $(v).classList.toggle('hidden', v !== view));
@@ -830,6 +869,17 @@ function el(tag, attrs, children) {
 }
 function money(n) { return 'NT$' + Number(n || 0).toLocaleString('en-US'); }
 /** v4.27 UI：醒目資訊框（球面／場地） */
+/** v4.82（業主 12/16）：簽到後還沒付款 → 不擋簽到，明顯提醒；現場付現金的請交給場主，其他請去回報 */
+function oweBox(x) {
+  const cash = !!x.cash;
+  return el('div', { class: 'owebox' }, [
+    el('small', { text: '還沒付款' }),
+    el('b', { text: money(x.owe) }),
+    el('div', { text: cash ? '你報名時選了現場付現金，請現在交給' + (x.kind === '球敘' ? '場主' : '現場人員') + '（可以直接給他看這個畫面）。'
+      : '請現在付給' + (x.kind === '球敘' ? '場主' : '現場人員') + '；已經轉帳的話，請到「我的報名」按回報付款。' }),
+    cash ? null : el('button', { class: 'act alt', type: 'button', style: 'margin-top:8px', text: '我的報名', onclick: () => { app.params = { page: 'my' }; route('my'); } }),
+  ]);
+}
 function spotBox(icon, text, sub, place) {
   return el('div', { class: 'spot' + (place ? ' place' : '') }, [el('span', { class: 'ic', text: icon }), el('div', {}, [el('div', { text: text }), sub ? el('small', { text: sub }) : null])]);
 }
@@ -3862,6 +3912,7 @@ function renderCheckin(r, venueId) {
       el('div', { class: 't' }, [x.who ? el('span', { class: 'tagname', text: x.who }) : null, el('span', { text: x.title }), el('span', { class: 'badge' + (tone ? ' wait' : ''), text: label })]),
       el('div', { class: 's', text: x.kind + '・' + x.when }),
       x.kind === '球敘' && x.court && (x.status === 'checked' || x.status === 'already') ? spotBox('🎾', '你的球面：' + x.court, '請到這一面') : null, // v4.27 UI
+      x.owe > 0 ? oweBox(x) : null, // v4.82
       note ? el('div', { class: 'note', style: 'margin-top:6px;white-space:pre-line', text: note }) : null,
       actions ? el('div', { class: 'foot' }, [el('span'), actions]) : null,
     ]));
@@ -4002,6 +4053,7 @@ $('tabbar').addEventListener('click', (ev) => {
   const tab = b.dataset.tab;
   if (tab === app.tab && tab !== 'gathering') return window.scrollTo({ top: 0, behavior: 'smooth' });
   app.params = { page: tab, tab: signupState.tab || 'gathering' }; // 分頁切換不帶深層連結參數
+  NAV.tabClick = true; // v4.82：分頁切換＝換最外層，按返回會離開
   if (app.booting) {
     // 最新資料還沒回來：先畫手機上的；手機上沒有就等 init 回來再開這一頁
     if (!earlyRender(tab)) { app.tab = tab; show('viewLoading'); }
