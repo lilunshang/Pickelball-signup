@@ -709,7 +709,7 @@ const app = { idToken: '', params: {}, init: null, src: '', friend: null, view: 
 // v4.35：開啟計時 — 手機端各段花多久（從網頁開始載入算起，毫秒），開完頁後在背景回報一次（不擋畫面）
 //   伺服器 init 回傳 perf＝1 才回報（指令碼屬性 PERF_LOG＝off 可關閉）；送出類動作（報名、取消…）也回報來回時間
 // ================================================================
-const APP_VER = '4.93';
+const APP_VER = '4.94';
 /*RULES:ruleOffsetCalc_ — Rules.gs 的原文，不要直接改這裡（改 功能\tools\shared\Rules.gs，測試會比對）*/
 function ruleOffsetCalc_(first, o) {
   const x = o || {};
@@ -1987,7 +1987,7 @@ function renderSoon(list, nextTitle) {
   const b = soonRow(list, soonItems(), '即將開始', SOON_DAYS + ' 天內', '報名就能幫忙湊滿人數，直接參加', (x) => ({
     ok: false,
     pct: Math.min(100, Math.round(x.have / Math.max(1, x.min) * 100)),
-    main: '目前 ' + x.have + ' 人・還差 ' + x.need + ' 人' + x.unit,
+    main: (x.kind === 'single' ? '已付款 ' : '目前 ') + x.have + ' 人・還差 ' + x.need + ' 人' + x.unit,
     note: x.atText,
   }));
   if (!a && !b) return false;
@@ -2458,14 +2458,16 @@ function singleCard(it) {
   // 成班進度
   const min = it.min || 5;
   const pct = Math.min(100, Math.round(((it.paidCount || 0) / min) * 100));
-  let prog;
-  if (it.formed) prog = '已成班，確定開課・' + seatLine(it); // v4.17：已開班也顯示目前人數
-  else if (it.need > 0) prog = '目前 ' + (it.paidCount || 0) + '／' + min + ' 人，還差 ' + it.need + ' 人成班';
-  else prog = '已達 ' + min + ' 人，' + (it.decideText ? it.decideText + ' 確認開課' : '等待確認開課');
+  // v4.94（12/22 Imperfect）：成班前也先寫目前報名人數（和後台「已報名」同一個數字），成班進度另起一行、寫明是已付款人數；原本的「已達 1 人」是成班門檻，會被看成只有 1 人報名
+  const prog = (it.formed ? '已成班，確定開課・' : '') + seatLine(it); // v4.17：已開班也顯示目前人數
+  let step = '';
+  if (!it.formed) step = it.need > 0 ? '已付款 ' + (it.paidCount || 0) + '／' + min + ' 人，還差 ' + it.need + ' 人成班'
+    : '已達開課人數，' + (it.decideText ? it.decideText + ' 確認開課' : '等待確認開課');
   rows.push(el('div', { class: 'sg-prog' }, [
     el('div', { class: 'seat', text: prog }),
+    step ? el('div', { class: 'note sg-step', text: step }) : null,
     el('div', { class: 'sg-bar' + (it.formed || !it.need ? ' ok' : '') }, [el('i', { style: 'width:' + (it.formed ? fillPct(it) : pct) + '%' })]),
-    it.formed ? null : el('div', { class: 'note', text: '成班決定：' + (it.decideText || '上課前 3 天') + '（以已付款人數計算）' }),
+    it.formed || !(it.need > 0) ? null : el('div', { class: 'note', text: '成班決定：' + (it.decideText || '上課前 3 天') + '（以已付款人數計算）' }),
     it.small ? el('div', { class: 'sg-small', text: '🏓 當天 ' + ((signupState.data && signupState.data.singleRule) || {}).min + '–' + ((signupState.data && signupState.data.singleRule) || {}).small + ' 人：教練教 1 小時＋練球 1 小時' }) : null, // v4.27 UI
   ]));
   const c = it.coach;
