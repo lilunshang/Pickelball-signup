@@ -709,7 +709,7 @@ const app = { idToken: '', params: {}, init: null, src: '', friend: null, view: 
 // v4.35：開啟計時 — 手機端各段花多久（從網頁開始載入算起，毫秒），開完頁後在背景回報一次（不擋畫面）
 //   伺服器 init 回傳 perf＝1 才回報（指令碼屬性 PERF_LOG＝off 可關閉）；送出類動作（報名、取消…）也回報來回時間
 // ================================================================
-const APP_VER = '4.88';
+const APP_VER = '4.89';
 /*RULES:ruleOffsetCalc_ — Rules.gs 的原文，不要直接改這裡（改 功能\tools\shared\Rules.gs，測試會比對）*/
 function ruleOffsetCalc_(first, o) {
   const x = o || {};
@@ -854,9 +854,11 @@ function saveResume() {
 }
 /** 從選單開「報名」時，換成剛剛在社群看的那一場；沒有就原樣傳回 */
 function withResume(p) {
-  if (p.page !== 'signup') return p;
+  const same = !p.page && p.type && p.id; // v4.89：從官方帳號回覆的卡片回來（連結沒有來源碼）→ 同一場就補上原本的來源碼、折扣碼
+  if (p.page !== 'signup' && !same) return p;
   const r = lsGet(RESUME_KEY);
   if (!r || !r.type || !r.id || !(Date.now() - r.at < RESUME_MS)) return p;
+  if (same && (r.type !== p.type || r.id !== p.id)) return p;
   const out = Object.assign({}, p, { type: r.type, id: r.id });
   delete out.page;
   delete out.tab;
@@ -873,19 +875,35 @@ function askLogin() {
   $('rlTitle').textContent = known ? '登入已過期' : '請先登入 LINE';
   $('rlMsg').textContent = known ? '請到官方帳號重新登入，就能繼續報名。' : '請到官方帳號登入，就能繼續報名。';
   const deep = !app.params.page && app.params.type && app.params.id;
-  $('rlHint').textContent = deep ? '開啟後點下方選單的「報名」，會直接回到這一場。' : '開啟後點下方選單，就能繼續使用。';
+  $('rlHint').textContent = deep ? isPhone() ? '會先幫你打好訊息，按「送出」就會收到這一場的報名連結。' : '請用手機開啟，點下方選單的「報名」。' : '開啟後點下方選單，就能繼續使用。';
   loginItem();
   show('viewRelogin', known ? '重新登入' : '登入');
+}
+function isPhone() { return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || ''); }
+/** v4.89：登入提示上的那一場 */
+function loginTarget() {
+  if (app.params.page || !app.params.type || !app.params.id) return null;
+  let it = null;
+  try { it = allSignupItems().find((x) => x.id === app.params.id) || null; } catch (e) { /* 沒有場次資料 */ }
+  return { type: app.params.type, id: app.params.id, it: it ? shareOf(it) : null };
+}
+/** v4.89：開官方帳號聊天室並先打好訊息；學員按送出 → Webhook.gs 認「代碼」回這一場的卡片（格式兩邊要一致） */
+function openOaLogin() {
+  const t = loginTarget();
+  if (!t || !isPhone()) return addFriend();
+  const o = t.it || {};
+  const name = [o.venue && String(o.title || '').indexOf(o.venue) < 0 ? o.venue : '', o.title].filter(Boolean).join('・');
+  const text = ['我要報名' + (name ? '：' + name : '這一場'), o.when || '', '代碼 ' + (t.type === 'class' ? 'c-' : 'g-') + t.id].filter(Boolean).join('\n');
+  openLine('https://line.me/R/oaMessage/' + encodeURIComponent(OA_BASIC_ID) + '/?' + encodeURIComponent(text));
 }
 /** 登入提示上的場次摘要（用公開快照；沒有資料就不顯示） */
 function loginItem() {
   const box = $('rlItem');
-  let it = null;
-  try { if (!app.params.page && app.params.id && signupState.data) it = allSignupItems().find((x) => x.id === app.params.id) || null; } catch (e) { /* 沒有場次資料：只顯示登入說明 */ }
-  box.classList.toggle('hidden', !it);
+  const t = loginTarget();
+  const o = t && t.it;
+  box.classList.toggle('hidden', !o);
   box.innerHTML = '';
-  if (!it) return;
-  const o = shareOf(it);
+  if (!o) return;
   [o.title, o.when, o.venue && String(o.title || '').indexOf(o.venue) < 0 ? o.venue : ''].filter(Boolean)
     .forEach((x, i) => box.appendChild(el('div', { text: x, style: i ? 'margin-top:4px' : 'font-weight:700' })));
 }
@@ -1230,13 +1248,15 @@ async function checkFriend() {
   }
 }
 function addFriend() {
-  const url = 'https://line.me/R/ti/p/' + encodeURIComponent(OA_BASIC_ID);
+  openLine('https://line.me/R/ti/p/' + encodeURIComponent(OA_BASIC_ID));
+}
+function openLine(url) {
   try {
     if (window.liff && liff.isInClient && liff.isInClient()) return liff.openWindow({ url: url, external: false });
   } catch (e) { /* LINE 沒連上時直接開連結 */ }
   location.href = url;
 }
-$('btnRelogin').addEventListener('click', addFriend); // v4.88：已加好友會直接開聊天室
+$('btnRelogin').addEventListener('click', openOaLogin); // v4.89
 function applyFriend(flag) {
   app.friend = flag;
   if (flag) {
@@ -4255,7 +4275,7 @@ async function main() {
     }
     if (!drawn) setBooting(false);
   }
-  const startTab = app.tab || '';
+  let startTab = app.tab || '';
   if (drawn) { PERF.first = '上次畫面'; pmark('paint'); } // v4.35
 
   // v4.27 方案 A：報名頁先用伺服器預先算好的場次（quick，不讀試算表），完整資料（我的報名狀態、抵用金）到了再換上
@@ -4282,6 +4302,7 @@ async function main() {
         show('viewSignup', signupTitle());
       }
       setStale(true);
+      startTab = app.tab || ''; // v4.89：快照畫出報名頁會亮「報名」分頁，不算使用者換頁（之前會因此離開深層連結的那一場）
       drawn = true; // 畫成功才算（完整資料到時保留目前步驟）；畫失敗 → 照舊等完整資料
     } catch (e) {
       console.warn('quick', e);
