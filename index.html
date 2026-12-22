@@ -384,6 +384,17 @@
   <div class="code" id="errorCode"></div>
   <div style="max-width:320px;margin:20px auto 0"><button class="ghost" onclick="location.reload()">重新載入</button></div>
 </section>
+<!-- v4.88：拿不到 LINE 身分（多半是從 LINE 社群開啟）→ 請他到官方帳號登入，回來接續同一場 -->
+<section id="viewRelogin" class="center hidden">
+  <div class="big" id="rlTitle">登入已過期</div>
+  <p id="rlMsg"></p>
+  <div class="card hidden" id="rlItem" style="max-width:360px;margin:18px auto 0;text-align:left"></div>
+  <div style="max-width:360px;margin:20px auto 0">
+    <button class="primary" type="button" id="btnRelogin">開啟官方帳號登入</button>
+    <p id="rlHint" style="margin-top:12px"></p>
+    <button class="link" type="button" onclick="location.reload()">已經登入，重新載入</button>
+  </div>
+</section>
 <section id="viewDone" class="center hidden">
   <div class="check" id="doneIcon">✓</div>
   <div class="big" id="doneTitle">完成</div>
@@ -691,14 +702,14 @@ const OA_BASIC_ID = '@251nkmih';                   // v3：學員官方帳號的
 // 共用
 // ================================================================
 const $ = (id) => document.getElementById(id);
-const VIEWS = ['viewLoading', 'viewError', 'viewDone', 'viewWelcome', 'viewProfile', 'viewSignup', 'viewMy', 'viewGathering', 'viewUnformed', 'viewCourses', 'viewCheckin', 'viewFamily', 'viewConfirm', 'viewPay'];
+const VIEWS = ['viewLoading', 'viewError', 'viewRelogin', 'viewDone', 'viewWelcome', 'viewProfile', 'viewSignup', 'viewMy', 'viewGathering', 'viewUnformed', 'viewCourses', 'viewCheckin', 'viewFamily', 'viewConfirm', 'viewPay'];
 const app = { idToken: '', params: {}, init: null, src: '', friend: null, view: '', mem: {}, prePage: null, optAt: 0 };
 
 // ================================================================
 // v4.35：開啟計時 — 手機端各段花多久（從網頁開始載入算起，毫秒），開完頁後在背景回報一次（不擋畫面）
 //   伺服器 init 回傳 perf＝1 才回報（指令碼屬性 PERF_LOG＝off 可關閉）；送出類動作（報名、取消…）也回報來回時間
 // ================================================================
-const APP_VER = '4.87';
+const APP_VER = '4.88';
 /*RULES:ruleOffsetCalc_ — Rules.gs 的原文，不要直接改這裡（改 功能\tools\shared\Rules.gs，測試會比對）*/
 function ruleOffsetCalc_(first, o) {
   const x = o || {};
@@ -795,7 +806,7 @@ function navOnShow(view, title) {
   for (let i = before - 1; i >= 0; i--) if (st[i].view === view) { at = i; break; }
   if (NAV.tabClick || !before) st.length = 0;                         // 分頁切換／第一個畫面＝最外層
   else if (at >= 0) st.length = at;                                    // 回到走過的畫面
-  else if (view === 'viewDone' || view === 'viewError') st.length = 1; // 完成／錯誤：底下只留最外層
+  else if (view === 'viewDone' || view === 'viewError' || view === 'viewRelogin') st.length = 1; // 完成／錯誤：底下只留最外層
   st.push({ view: view, title: title || '' });
   NAV.tabClick = false;
   const delta = st.length - Math.max(before, 1);
@@ -822,7 +833,72 @@ function show(view, title) {
   if (title) { $('pageTitle').textContent = title; document.title = title + '｜理論上匹克球'; }
   if (changed) window.scrollTo(0, 0); // v3.3：同一頁更新資料時不跳回頂端
 }
+// ================================================================
+// v4.88：拿不到 LINE 身分 → 不顯示「無法開啟」，請他到官方帳號登入
+//   LINE 社群不正式支援 LIFF，從社群點連結多半拿不到身分；官方帳號的選單可以。
+//   剛剛看的場次記在手機（RESUME_KEY），30 分鐘內從選單點「報名」會直接回到那一場（只用一次）
+// ================================================================
+const RESUME_KEY = 'pb_resume488';
+const RESUME_MS = 30 * 60000;
+const LOGIN_WAIT_MS = 12000; // 等 LINE 登入最久多久
+let noLoginResolve;
+app.noLogin = new Promise((r) => (noLoginResolve = r)); // LINE 確定不給身分
+/** 等到拿到身分、確定拿不到、或逾時 */
+function waitLogin() {
+  return Promise.race([app.ready, app.noLogin, new Promise((r) => setTimeout(r, LOGIN_WAIT_MS))]);
+}
+function saveResume() {
+  const p = app.params;
+  if (p.page || !p.type || !p.id) return;
+  lsSet(RESUME_KEY, { at: Date.now(), type: p.type, id: p.id, src: p.src || '', promo: p.promo || '' });
+}
+/** 從選單開「報名」時，換成剛剛在社群看的那一場；沒有就原樣傳回 */
+function withResume(p) {
+  if (p.page !== 'signup') return p;
+  const r = lsGet(RESUME_KEY);
+  if (!r || !r.type || !r.id || !(Date.now() - r.at < RESUME_MS)) return p;
+  const out = Object.assign({}, p, { type: r.type, id: r.id });
+  delete out.page;
+  delete out.tab;
+  if (r.src && !out.src) out.src = r.src;
+  if (r.promo && !out.promo) out.promo = r.promo;
+  app.resumed = true;
+  return out;
+}
+function askLogin() {
+  app.loginAsk = true;
+  setBooting(false);
+  saveResume();
+  const known = !!(app.sub || lsGet(SUB_KEY));
+  $('rlTitle').textContent = known ? '登入已過期' : '請先登入 LINE';
+  $('rlMsg').textContent = known ? '請到官方帳號重新登入，就能繼續報名。' : '請到官方帳號登入，就能繼續報名。';
+  const deep = !app.params.page && app.params.type && app.params.id;
+  $('rlHint').textContent = deep ? '開啟後點下方選單的「報名」，會直接回到這一場。' : '開啟後點下方選單，就能繼續使用。';
+  loginItem();
+  show('viewRelogin', known ? '重新登入' : '登入');
+}
+/** 登入提示上的場次摘要（用公開快照；沒有資料就不顯示） */
+function loginItem() {
+  const box = $('rlItem');
+  let it = null;
+  try { if (!app.params.page && app.params.id && signupState.data) it = allSignupItems().find((x) => x.id === app.params.id) || null; } catch (e) { /* 沒有場次資料：只顯示登入說明 */ }
+  box.classList.toggle('hidden', !it);
+  box.innerHTML = '';
+  if (!it) return;
+  const o = shareOf(it);
+  [o.title, o.when, o.venue && String(o.title || '').indexOf(o.venue) < 0 ? o.venue : ''].filter(Boolean)
+    .forEach((x, i) => box.appendChild(el('div', { text: x, style: i ? 'margin-top:4px' : 'font-weight:700' })));
+}
+// 到官方帳號登入後再回到這個畫面：手機上已經有新的憑證 → 自動重開
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !app.loginAsk) return;
+  const t = lsGet(TOKEN_KEY);
+  if (t && t.token && t.exp - Date.now() > 5 * 60000) { app.loginAsk = false; location.reload(); }
+});
+
 function showError(message, code) {
+  if (code === 'AUTH_FAILED' || code === 'NO_ID_TOKEN') return askLogin(); // v4.88
+  setBooting(false); // v4.88：已經失敗就不再顯示「更新中…」
   $('errorMsg').textContent = message || '請關閉頁面後再試一次。';
   $('errorCode').textContent = SHOW_ERROR_CODE && code ? '錯誤代碼：' + code : '';
   show('viewError', '無法開啟');
@@ -959,14 +1035,16 @@ function closeLiff() {
 
 /** 呼叫 GAS：不設定 Content-Type（text/plain），避免 CORS 預檢 */
 async function callGas(payload, timeoutMs) {
-  if (!app.idToken) await app.ready; // v3.10：LINE 登入完成前按下的動作，等拿到身分再送
+  if (!app.idToken) await waitLogin(); // v3.10：LINE 登入完成前按下的動作，等拿到身分再送
+  if (!app.idToken) { askLogin(); return { ok: false, error: 'AUTH_FAILED', message: '登入已過期，請重新登入' }; } // v4.88
   const r = await callGasOnce(payload, timeoutMs);
   // v3.10：先用的上次身分憑證被拒（過期、換帳號）→ 等 LINE 給新的再送一次
   if (r && !r.ok && r.error === 'AUTH_FAILED' && app.early) {
     app.early = false;
     app.idToken = '';
     lsDel(TOKEN_KEY);
-    await app.ready;
+    await waitLogin();
+    if (!app.idToken) { askLogin(); return { ok: false, error: 'AUTH_FAILED', message: '登入已過期，請重新登入' }; } // v4.88：之前會一直等下去
     return callGasOnce(payload, timeoutMs);
   }
   return r;
@@ -1153,9 +1231,12 @@ async function checkFriend() {
 }
 function addFriend() {
   const url = 'https://line.me/R/ti/p/' + encodeURIComponent(OA_BASIC_ID);
-  if (liff.isInClient && liff.isInClient()) liff.openWindow({ url: url, external: false });
-  else location.href = url;
+  try {
+    if (window.liff && liff.isInClient && liff.isInClient()) return liff.openWindow({ url: url, external: false });
+  } catch (e) { /* LINE 沒連上時直接開連結 */ }
+  location.href = url;
 }
+$('btnRelogin').addEventListener('click', addFriend); // v4.88：已加好友會直接開聊天室
 function applyFriend(flag) {
   app.friend = flag;
   if (flag) {
@@ -4091,10 +4172,15 @@ function earlyRender(page) {
 
 /** LIFF 初始化；完成後換上新的 ID Token 並記下來，下次開啟可以先用。成功回傳 true */
 async function initLiff() {
+  // v4.88：太久沒回應 → 先請他登入（之後 LINE 有回應仍會繼續開）
+  const slow = setTimeout(() => { if (!app.idToken) askLogin(); }, LOGIN_WAIT_MS);
   try {
     await sdkReady;
     await liff.init({ liffId: LIFF_ID });
+    clearTimeout(slow);
   } catch (e) {
+    clearTimeout(slow);
+    noLoginResolve();
     if (app.early) { toast('LINE 連線異常，如果按鈕沒反應請關閉後重開'); return false; } // 上次的憑證還能用，先不擋
     showError('無法連接 LINE，請從官方帳號的選單開啟。', e.code || e.message);
     return false;
@@ -4105,7 +4191,8 @@ async function initLiff() {
   }
   const token = liff.getIDToken();
   if (!token) {
-    if (!app.early) showError('無法取得 LINE 身分，請關閉後重新開啟。', 'NO_ID_TOKEN');
+    noLoginResolve(); // v4.88
+    if (!app.early) askLogin();
     return false;
   }
   let sub = '';
@@ -4117,6 +4204,7 @@ async function initLiff() {
   if (sub) app.sub = sub;
   app.idToken = token;
   app.early = false;
+  if (app.loginAsk) { app.loginAsk = false; show('viewLoading'); } // v4.88：等太久先請他登入，後來 LINE 有回應
   pmark('liff'); // v4.35
   readyResolve();
   return true;
@@ -4129,6 +4217,7 @@ async function initCall(payload, quiet) {
   try { r = await callGas(payload); }
   catch (e) { r = { ok: false, error: e.name === 'AbortError' ? 'TIMEOUT' : e.message, message: '連線逾時，請稍後再試。' }; }
   if (r.ok) return r;
+  if (r.error === 'AUTH_FAILED') { askLogin(); return null; } // v4.88
   if (app.booting && r.error !== 'NEED_PROFILE') {
     // v3.10：已經顯示上次的畫面 → 不整頁換成錯誤，提示即可
     $('syncPill').textContent = '無法更新';
@@ -4141,7 +4230,7 @@ async function initCall(payload, quiet) {
 }
 
 async function main() {
-  app.params = Object.assign({}, START_PARAMS);
+  app.params = withResume(Object.assign({}, START_PARAMS)); // v4.88：接續剛剛在社群看的那一場
   app.src = String(app.params.src || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 30); // v4.86：保留底線、長度 30（和後端 srcCode_ 一致；之前底線被刪掉，來源成效認不出平台）
   app.promoLink = String(app.params.promo || '').replace(/\s+/g, '').toUpperCase().slice(0, 30); // v4.79：帶碼連結（…&promo=折扣碼）→ 確認畫面自動填好並套用
   const deep = !app.params.page && app.params.type && app.params.id;
@@ -4175,6 +4264,7 @@ async function main() {
     try {
       const opt = mergeMine(q.options, signupState.data || readOptionsCache());
       if (!app.init || !app.init.student) app.init = q;
+      if (app.loginAsk) { signupState.data = opt; return loginItem(); } // v4.88：已經請他登入，不要再蓋掉
       if (drawn) {
         // 已畫出手機上次的畫面：換成較新的場次與人數，保留使用者目前停留的步驟（仍顯示「更新中」直到完整資料到）
         if (app.view !== 'viewSignup') return;
@@ -4231,7 +4321,7 @@ async function main() {
   if (!tok) {
     const moved0 = app.params.page !== page; // 等 LINE 登入時已用分頁列換頁
     const tabParams = app.params;
-    app.params = Object.assign({}, START_PARAMS, readParams());
+    app.params = withResume(Object.assign({}, START_PARAMS, readParams()));
     if (moved0) app.params = tabParams;
   }
 
@@ -4288,10 +4378,12 @@ async function main() {
 
   const firstRun = () => {
     setBooting(false);
+    if (deep) lsDel(RESUME_KEY); // v4.88：已經回到那一場，只用一次
     app.init.isNew = false; // 歡迎畫面之後就是一般學員（顯示分頁列）
     if (app.tab && app.tab !== startTab) { app.params = { page: app.tab, tab: signupState.tab || 'gathering' }; return route(app.tab); } // 開頁後已用分頁列換到別頁
     if (drawn && wantsOptions && d.options && !isNew) {
       // 已顯示上次資料：換成最新資料，保留使用者目前停留的步驟
+      if (app.view === 'viewLoading') show('viewSignup', signupTitle()); // v4.88：等太久先請他登入，後來 LINE 有回應
       setStale(false);
       if (deep && !signupState.only) return applyTarget(app.params.type, app.params.id, d.options);
       signupState.data = d.options;
