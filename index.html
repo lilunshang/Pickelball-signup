@@ -31,9 +31,12 @@
 <link rel="dns-prefetch" href="https://profile.line-scdn.net">
 <style>
   :root {
-    --green: #1f5f4a; --green-dark: #16463a; --green-light: #e6f0eb;
-    --bg: #f5f8f6; --line: #c9d6d0; --text: #222; --muted: #6b7a74;
-    --warn: #b4572e; --warn-bg: #fff4ea; --gold: #8a5a12; --gold-bg: #fbf0d9; --radius: 12px;
+    /* 新版（品牌色）：變數名稱沿用舊的，值換成品牌色；--cream 以下是新版多的 */
+    --green: #727254; --green-dark: #4F503A; --green-light: #E5E6DC;
+    --bg: #F7F6F2; --line: #E3E2D9; --text: #191C1B; --muted: #5E5F52;
+    --warn: #A9522D; --warn-bg: #F9EEE8; --gold: #7A4A16; --gold-bg: #F6EBD8; --radius: 16px;
+    --cream: #F7F6F2; --olive: #727254; --olive-deep: #4F503A; --terracotta: #A9522D; --tint: #F9EEE8;
+    --charcoal: #191C1B; --sunken: #F1F1EA; --sage: #E5E6DC; --hair: #ECEBE4; --line-green: #04753A;
   }
   * { box-sizing: border-box; }
   body {
@@ -88,19 +91,19 @@
   .load-step { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); margin: 2px 0 14px; }
   .load-step .spin-s { width: 14px; height: 14px; border: 2px solid var(--green-light); border-top-color: var(--green); border-radius: 50%; animation: spin .9s linear infinite; flex: 0 0 auto; }
   .load-slow { font-size: 13px; color: var(--muted); margin: -6px 0 14px 22px; }
-  .sk { background: #fff; border: 1px solid #e3eae6; border-radius: var(--radius); padding: 16px; margin-bottom: 12px; }
-  .sk i { display: block; height: 12px; border-radius: 6px; margin: 0 0 10px; background: linear-gradient(90deg, #edf2ef 25%, #f6f9f7 50%, #edf2ef 75%); background-size: 200% 100%; animation: sk 1.4s ease-in-out infinite; }
+  .sk { background: #fff; border: 1px solid #E3E2D9; border-radius: var(--radius); padding: 16px; margin-bottom: 12px; }
+  .sk i { display: block; height: 12px; border-radius: 6px; margin: 0 0 10px; background: linear-gradient(90deg, #ECEBE4 25%, #F1F1EA 50%, #ECEBE4 75%); background-size: 200% 100%; animation: sk 1.4s ease-in-out infinite; }
   .sk i:last-child { margin-bottom: 0; }
   .sk i.h { height: 16px; width: 45%; margin-bottom: 14px; }
-  .sk-tabs { height: 42px; border-radius: 999px; padding: 0; background: linear-gradient(90deg, #edf2ef 25%, #f6f9f7 50%, #edf2ef 75%); background-size: 200% 100%; animation: sk 1.4s ease-in-out infinite; border: 0; }
+  .sk-tabs { height: 42px; border-radius: 999px; padding: 0; background: linear-gradient(90deg, #ECEBE4 25%, #F1F1EA 50%, #ECEBE4 75%); background-size: 200% 100%; animation: sk 1.4s ease-in-out infinite; border: 0; }
   @keyframes sk { from { background-position: 100% 0; } to { background-position: -100% 0; } }
   /* v4.60：各頁的骨架（我的報名、球敘頁、課程） */
   .sk .row { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-bottom: 10px; }
   .sk .row i { margin: 0; }
   .sk i.pill { width: 56px; height: 22px; border-radius: 999px; flex: 0 0 auto; }
   .sk .courts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
-  .sk .courts b { display: block; height: 64px; border-radius: 10px; background: linear-gradient(90deg, #edf2ef 25%, #f6f9f7 50%, #edf2ef 75%); background-size: 200% 100%; animation: sk 1.4s ease-in-out infinite; }
-  .sk-title { height: 18px; width: 40%; border-radius: 6px; margin: 4px 0 14px; background: linear-gradient(90deg, #edf2ef 25%, #f6f9f7 50%, #edf2ef 75%); background-size: 200% 100%; animation: sk 1.4s ease-in-out infinite; }
+  .sk .courts b { display: block; height: 64px; border-radius: 10px; background: linear-gradient(90deg, #ECEBE4 25%, #F1F1EA 50%, #ECEBE4 75%); background-size: 200% 100%; animation: sk 1.4s ease-in-out infinite; }
+  .sk-title { height: 18px; width: 40%; border-radius: 6px; margin: 4px 0 14px; background: linear-gradient(90deg, #ECEBE4 25%, #F1F1EA 50%, #ECEBE4 75%); background-size: 200% 100%; animation: sk 1.4s ease-in-out infinite; }
   @media (prefers-reduced-motion: reduce) { .sk i, .sk-tabs, .sk .courts b, .sk-title, .load-step .spin-s { animation: none; } }
   .check { width: 56px; height: 56px; margin: 0 auto; border-radius: 50%; background: var(--green); color: #fff; font-size: 30px; line-height: 56px; }
   .check.wait { background: #d9a441; }
@@ -126,12 +129,12 @@
   .item { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
   .item .t { font-weight: 700; color: var(--green-dark); font-size: 16px; }
   .item .s { font-size: 15px; color: #333; margin-top: 2px; }
-  .item .m { font-size: 14px; color: #4f5d57; }
+  .item .m { font-size: 14px; color: #5E5F52; }
   .item .foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
   .badge { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--green-light); color: var(--green-dark); margin-left: 6px; vertical-align: 2px; }
   .badge.wait { background: var(--gold-bg); color: var(--gold); }
   .badge.warn { background: var(--warn-bg); color: var(--warn); }
-  .badge.grey { background: #eef1ef; color: var(--muted); }
+  .badge.grey { background: #ECEBE4; color: var(--muted); }
   .badge.lv { background: #e8f0fb; color: #2f5d9a; } /* v4.15：建議程度 */
   .seat { font-size: 13px; font-weight: 600; color: var(--green-dark); }
   .seat.full { color: var(--warn); }
@@ -143,10 +146,10 @@
   .owebox small { display: block; font-size: 13px; font-weight: 700; color: var(--warn); }
   .owebox b { display: block; font-size: 24px; color: var(--warn); }
   .spot small { display: block; font-size: 13px; font-weight: 500; color: #7a5a12; }
-  .spot.place { background: var(--green-light); border-color: #9fc4b2; color: var(--green-dark); font-size: 16px; }
+  .spot.place { background: var(--green-light); border-color: #C9CABB; color: var(--green-dark); font-size: 16px; }
   .spot.place small { color: var(--green-dark); }
   .center .spot { max-width: 320px; margin: 4px auto 12px; text-align: left; }
-  .rulebox { background: #eef6f1; border: 1px solid #bcd9c9; border-left: 5px solid var(--green); border-radius: 12px; padding: 12px 14px; margin: 0 2px 12px; font-size: 15px; color: #1d3d31; line-height: 1.5; }
+  .rulebox { background: #EEEEE6; border: 1px solid #D9DACD; border-left: 5px solid var(--green); border-radius: 12px; padding: 12px 14px; margin: 0 2px 12px; font-size: 15px; color: #1d3d31; line-height: 1.5; }
   .rulebox h3 { margin: 0 0 6px; font-size: 16px; color: var(--green-dark); }
   .rulebox .ln { display: flex; gap: 8px; margin: 5px 0; }
   .rulebox .ln .ic { flex: 0 0 auto; }
@@ -157,7 +160,7 @@
     border: 1px dashed var(--line); border-radius: var(--radius); }
   .link { display: block; text-align: center; margin-top: 18px; color: var(--green-dark); font-size: 14px; background: none; border: 0; width: 100%; text-decoration: underline; }
   .members { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-  .mem { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border-radius: 999px; background: var(--bg); border: 1px solid #e1e8e4; font-size: 13px; max-width: 100%; }
+  .mem { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border-radius: 999px; background: var(--bg); border: 1px solid #E3E2D9; font-size: 13px; max-width: 100%; }
   .mem img, .mem .ph { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; background: var(--green-light); flex: 0 0 auto; }
   .mem .ph { display: inline-flex; align-items: center; justify-content: center; font-size: 12px; color: var(--green-dark); font-weight: 700; }
   .mem .dupr { color: var(--muted); font-size: 12px; }
@@ -165,7 +168,7 @@
   .mem.left { opacity: .45; }
   .round { margin-bottom: 12px; }
   .round h3 { font-size: 13px; color: var(--muted); margin: 0 0 6px; font-weight: 600; }
-  .game { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid #e1e8e4; border-radius: 10px; margin-bottom: 6px; background: #fff; font-size: 14px; }
+  .game { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid #E3E2D9; border-radius: 10px; margin-bottom: 6px; background: #fff; font-size: 14px; }
   .game.mine { border-color: var(--green); }
   .game .team { line-height: 1.35; }
   .game .team.b { text-align: right; }
@@ -173,7 +176,7 @@
   .game .score.wait { color: var(--muted); font-weight: 400; font-size: 12px; }
   .game .win { font-weight: 700; }
   table.rank { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
-  table.rank th, table.rank td { padding: 7px 4px; text-align: center; border-bottom: 1px solid #e6ece9; }
+  table.rank th, table.rank td { padding: 7px 4px; text-align: center; border-bottom: 1px solid #ECEBE4; }
   table.rank th { color: var(--muted); font-weight: 600; font-size: 12px; }
   table.rank td.name { text-align: left; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   table.rank tr.me td { background: var(--green-light); font-weight: 700; }
@@ -181,7 +184,7 @@
   .opt h3 { margin: 0 0 4px; font-size: 16px; color: var(--green-dark); }
   .opt p { margin: 0 0 10px; font-size: 14px; color: #444; }
   .opt.on { border-color: var(--green); box-shadow: 0 0 0 1px var(--green) inset; }
-  .sub { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid #edf1ef; }
+  .sub { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid #ECEBE4; }
   .sub:first-of-type { border-top: 0; }
   /* v3：先顯示上次的資料，更新完成前不能按報名 */
   .stale button.act, .stale button.ghost#gRefresh { pointer-events: none; opacity: .45; }
@@ -231,7 +234,7 @@
   .soon .k.single { background: #fdf1e3; color: #8a4500; }
   .soon .k.gathering { background: var(--green-light); color: var(--green-dark); }
   .soon .t { font-weight: 700; color: var(--green-dark); font-size: 15px; }
-  .soon .m { font-size: 13px; color: #4f5d57; }
+  .soon .m { font-size: 13px; color: #5E5F52; }
   .soon .need { font-size: 14px; font-weight: 700; color: #8a4500; }
   .soon .when { font-size: 12px; color: var(--muted); }
   .soon .sg-bar i { background: #b85c00; }
@@ -247,14 +250,14 @@
   .vcal-g { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; text-align: center; }
   .vcal-g .wd { font-size: 12px; color: var(--muted); padding: 2px 0; }
   .vcal-g .wd.we { color: #b3261e; }
-  .vcal-g button { border: 0; background: none; border-radius: 8px; min-height: 40px; padding: 4px 0; font-size: 14px; color: #9aa6a1; display: flex; flex-direction: column; align-items: center; gap: 3px; font-family: inherit; }
-  .vcal-g button.has { color: var(--text); font-weight: 700; background: #f4f7f5; }
-  .vcal-g button.today { box-shadow: inset 0 0 0 1px #b9c6bf; }
+  .vcal-g button { border: 0; background: none; border-radius: 8px; min-height: 40px; padding: 4px 0; font-size: 14px; color: #8A8B7C; display: flex; flex-direction: column; align-items: center; gap: 3px; font-family: inherit; }
+  .vcal-g button.has { color: var(--text); font-weight: 700; background: #F1F1EA; }
+  .vcal-g button.today { box-shadow: inset 0 0 0 1px #C9CABB; }
   .vcal-g button.sel { background: var(--green); color: #fff; }
   .vcal-g .dots { display: flex; gap: 3px; height: 6px; }
   .vcal-g .dots i { width: 6px; height: 6px; border-radius: 50%; }
   .dot-class { background: #2b5ea7; } .dot-single { background: #b85c00; } .dot-gathering { background: #1e7a4c; }
-  .vcal-g button.sel .dot-class { background: #a9c3ee; } .vcal-g button.sel .dot-single { background: #ffc58a; } .vcal-g button.sel .dot-gathering { background: #a6e3c3; }
+  .vcal-g button.sel .dot-class { background: #a9c3ee; } .vcal-g button.sel .dot-single { background: #ffc58a; } .vcal-g button.sel .dot-gathering { background: #D9DACD; }
   .vcal-lg { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--muted); margin-top: 8px; align-items: center; }
   .vcal-lg i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
   .vcal-lg button { margin-left: auto; border: 0; background: none; color: var(--green); font-weight: 700; font-size: 13px; padding: 0; }
@@ -267,9 +270,9 @@
   .gcard .m { margin-top: 4px; }
   .clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   /* v3.8：課程卡片內的堂次（我的報名：請假；我的課程：課表） */
-  .sess { margin-top: 10px; border-top: 1px solid #edf1ef; }
+  .sess { margin-top: 10px; border-top: 1px solid #ECEBE4; }
   .sess .sh { font-size: 12px; color: var(--muted); font-weight: 600; margin: 8px 0 2px; }
-  .srow { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px dashed #edf1ef; font-size: 14px; }
+  .srow { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px dashed #ECEBE4; font-size: 14px; }
   .srow:first-of-type { border-top: 0; }
   .srow .sw { font-variant-numeric: tabular-nums; }
   .srow .sl { font-size: 12px; color: var(--muted); }
@@ -278,10 +281,10 @@
   .more { border: 0; background: none; color: var(--green-dark); font-size: 13px; font-weight: 600; padding: 6px 0 0; }
   /* v3：加好友邀請 */
   .friend { background: #fff; border: 2px solid #06c755; border-radius: var(--radius); padding: 14px; margin: 18px auto 0; max-width: 360px; text-align: left; }
-  .friend .ft { font-weight: 700; color: #0b7a3b; font-size: 15px; margin-bottom: 4px; }
+  .friend .ft { font-weight: 700; color: #4F503A; font-size: 15px; margin-bottom: 4px; }
   .friend p { font-size: 13px; color: #444; margin: 0 0 10px; white-space: pre-line; text-align: left; }
   .friend button { width: 100%; border: 0; border-radius: 10px; padding: 12px; background: #06c755; color: #fff; font-size: 15px; font-weight: 700; }
-  .friend-strip { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: #eafaf0; border: 1px solid #b8e8c9; border-radius: 10px; padding: 8px 12px; margin-bottom: 12px; font-size: 13px; color: #0b5e2e; }
+  .friend-strip { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: #EEEEE6; border: 1px solid #D9DACD; border-radius: 10px; padding: 8px 12px; margin-bottom: 12px; font-size: 13px; color: #0b5e2e; }
   .friend-strip button { border: 0; background: #06c755; color: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 700; white-space: nowrap; }
   .hello { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
   .hello img, .hello .ph { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; background: var(--green-light); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; color: var(--green-dark); font-size: 20px; flex: 0 0 auto; }
@@ -305,47 +308,47 @@
   .filter { margin-bottom: 12px; }
   .filter .chip { padding: 5px 12px; font-size: 13px; }
   .tagname { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 6px; background: #eef3f8; color: #2c4f75; margin-right: 6px; vertical-align: 2px; }
-  .fam-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid #edf1ef; }
+  .fam-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid #ECEBE4; }
   .fam-row:first-of-type { border-top: 0; }
   .fam-row .fn { font-weight: 700; color: var(--green-dark); }
   .radio-chips { display: flex; gap: 8px; }
   .consent { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; }
   .consent input { accent-color: var(--green); width: 18px; height: 18px; margin-top: 2px; flex: 0 0 auto; }
   input[type=date] { width: 100%; font-size: 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--text); font-family: inherit; min-height: 44px; }
-  .plan { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid #edf1ef; font-size: 15px; }
+  .plan { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid #ECEBE4; font-size: 15px; }
   .plan:first-of-type { border-top: 0; }
   .sum { display: flex; justify-content: space-between; align-items: center; font-weight: 700; color: var(--warn); font-size: 15px; }
-  button.share { border: 1px solid #06c755; background: #fff; color: #0b7a3b; }
+  button.share { border: 1px solid #06c755; background: #fff; color: #4F503A; }
   #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: rgba(22,70,58,.95); color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 14px; z-index: 50; max-width: 90%; text-align: center; }
   .sheet { position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 40; display: flex; align-items: flex-end; justify-content: center; }
   .sheet .box { background: #fff; width: 100%; max-width: 560px; border-radius: 16px 16px 0 0; padding: 18px 16px 24px; }
   .sheet input { width: 100%; font-size: 14px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; margin: 10px 0; }
   /* v4.0：專項課 */
-  .sg-card .sg-coach { display: flex; gap: 10px; align-items: flex-start; margin-top: 10px; padding-top: 10px; border-top: 1px solid #edf1ef; }
+  .sg-card .sg-coach { display: flex; gap: 10px; align-items: flex-start; margin-top: 10px; padding-top: 10px; border-top: 1px solid #ECEBE4; }
   .sg-coach img, .sg-coach .ph { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: var(--green-light); flex: 0 0 auto;
     display: inline-flex; align-items: center; justify-content: center; font-weight: 700; color: var(--green-dark); }
   .sg-coach .cn { font-weight: 700; font-size: 14px; color: var(--green-dark); }
   .sg-coach .ci { font-size: 13px; color: #444; white-space: pre-line; }
   .sg-photo { width: 100%; max-height: 160px; object-fit: cover; border-radius: 10px; margin-top: 10px; display: block; background: var(--green-light); }
   .sg-prog { margin-top: 10px; }
-  .sg-bar { height: 6px; border-radius: 999px; background: #e6ece9; overflow: hidden; margin: 4px 0; }
+  .sg-bar { height: 6px; border-radius: 999px; background: #ECEBE4; overflow: hidden; margin: 4px 0; }
   .sg-bar i { display: block; height: 100%; background: var(--green); border-radius: 999px; }
   .sg-bar.ok i { background: #2e9b5f; }
   .sg-filter { margin-bottom: 8px; }
   .sg-filter .chip { padding: 5px 12px; font-size: 13px; }
   .sg-filter .lab { font-size: 12px; color: var(--muted); font-weight: 600; margin: 0 0 4px 2px; }
-  .pay-opts { display: flex; flex-direction: column; gap: 8px; padding: 10px 0; border-top: 1px solid #edf1ef; } /* v4.52 */
+  .pay-opts { display: flex; flex-direction: column; gap: 8px; padding: 10px 0; border-top: 1px solid #ECEBE4; } /* v4.52 */
   .pay-opt { display: flex; gap: 10px; align-items: flex-start; border: 2px solid var(--line); border-radius: 10px; padding: 10px 12px; min-height: 44px; box-sizing: border-box; }
   .pay-opt.on { border-color: var(--green); background: var(--green-light); }
   .pay-opt input { accent-color: var(--green); width: 18px; height: 18px; margin: 2px 0 0; flex: 0 0 auto; }
   .pay-opt > span { display: flex; flex-direction: column; gap: 2px; }
   .cash-note { margin-top: 6px; background: var(--gold-bg); color: #5c3c0b; border-radius: 8px; padding: 8px 10px; font-size: 14px; }
-  .cf-credit { display: flex; gap: 8px; align-items: center; font-size: 14px; padding: 10px 0; border-top: 1px solid #edf1ef; }
+  .cf-credit { display: flex; gap: 8px; align-items: center; font-size: 14px; padding: 10px 0; border-top: 1px solid #ECEBE4; }
   .cf-credit input { accent-color: var(--green); width: 18px; height: 18px; margin: 0; flex: 0 0 auto; }
   /* v4.79：折扣碼 */
-  .cf-promo { padding: 10px 0; border-top: 1px solid #edf1ef; font-size: 14px; }
+  .cf-promo { padding: 10px 0; border-top: 1px solid #ECEBE4; font-size: 14px; }
   .cf-promo-row { display: flex; gap: 8px; margin-top: 6px; }
-  .cf-promo-row input { flex: 1 1 auto; min-width: 0; height: 40px; padding: 0 10px; border: 1px solid #cfd8d4; border-radius: 8px; font-size: 16px; text-transform: uppercase; letter-spacing: .5px; }
+  .cf-promo-row input { flex: 1 1 auto; min-width: 0; height: 40px; padding: 0 10px; border: 1px solid #D9DACD; border-radius: 8px; font-size: 16px; text-transform: uppercase; letter-spacing: .5px; }
   .cf-promo-row button { flex: 0 0 auto; height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--green); background: #fff; color: var(--green); font-weight: 700; font-size: 14px; }
   .cf-promo-row button:disabled { opacity: .5; }
   .cf-promo .ok { color: var(--green); font-weight: 700; }
@@ -357,6 +360,120 @@
   .rk-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
   .why-opts { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
   .why-opts .chip { text-align: left; border-radius: 10px; }
+
+  /* ================= 新版外觀（品牌色、圓角、沒有框線）— 一律加在這一段，上面的舊樣式盡量不動，跟上線上版時才不容易衝突 ================= */
+  body { font-size: 15px; line-height: 1.6; -webkit-tap-highlight-color: transparent; }
+  header { background: var(--cream); color: var(--charcoal); padding: 18px 20px 4px; max-width: 560px; margin: 0 auto; }
+  header .kicker { color: var(--olive); opacity: 1; font-weight: 700; letter-spacing: .12em; }
+  header h1 { font-size: 24px; line-height: 1.3; margin-top: 2px; }
+  #syncPill { background: var(--sage); color: var(--olive-deep); top: 18px; right: 20px; font-weight: 700; }
+  main { padding: 14px 20px 40px; }
+  .card, .vcard, .item, .pick { border: 0; border-radius: 20px; }
+  .card { padding: 16px 18px; }
+  .card h2, h2.sec { color: var(--charcoal); font-size: 15px; }
+  .banner { border-left: 0; border-radius: 16px; background: var(--sage); color: var(--olive-deep); }
+  .banner.warn { background: var(--tint); color: var(--terracotta); }
+  input[type=text], input[type=tel], input[type=date], input[type=number], select, textarea { border: 0; background: var(--sunken); border-radius: 12px; min-height: 48px; }
+  .card input[type=text], .card input[type=tel], .card input[type=date], .card input[type=number], .card select { background: var(--sunken); }
+  input:focus, select:focus { outline: 2px solid var(--olive); }
+  .checks label, .chip { border: 0; background: #fff; min-height: 40px; }
+  .card .checks label, .card .chip { background: var(--sunken); }
+  .chip.on { background: var(--olive); color: #fff; }
+  button.primary { min-height: 52px; border-radius: 14px; background: var(--olive); font-weight: 700; }
+  button.ghost { border: 0; min-height: 48px; border-radius: 14px; background: #fff; color: var(--olive-deep); font-weight: 700; }
+  .card button.ghost { background: var(--sunken); }
+  button.act { border-radius: 99px; min-height: 40px; }
+  .tabs { border: 0; background: var(--sage); border-radius: 14px; padding: 4px; }
+  .tabs button { border-radius: 11px; color: var(--olive-deep); }
+  .tabs button.on { background: #fff; color: var(--charcoal); }
+  .crumbs button { border: 0; background: #fff; }
+  .badge { border-radius: 99px; }
+  .sheet .box { border-radius: 24px 24px 0 0; }
+  #toast { background: var(--charcoal); border-radius: 12px; }
+  /* 底部分頁：四個、圖示在上 */
+  .tabbar { border-top: 0; box-shadow: 0 -1px 0 var(--hair); }
+  .tabbar button { min-height: 64px; font-size: 12px; font-weight: 500; color: #6B6C5E; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+  .tabbar button svg { width: 24px; height: 24px; }
+  .tabbar button.on { color: var(--olive); font-weight: 700; background: none; box-shadow: none; }
+  /* 首頁的入口列、我的報名／我的課程切換 */
+  .hrow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 72px; padding: 14px 18px; margin-bottom: 10px; border: 0; border-radius: 20px; background: #fff; color: var(--charcoal); text-align: left; font-family: inherit; }
+  .hrow .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .hrow b { font-size: 17px; } .hrow small { font-size: 13px; color: var(--muted); }
+  .hrow .arrow { font-size: 22px; color: var(--muted); }
+  .hrow.hot { background: var(--olive); color: #fff; } .hrow.hot small, .hrow.hot .arrow { color: #fff; opacity: .9; }
+  .tabs.mseg { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 14px; }
+  .tabs.mseg button { min-height: 40px; font-weight: 700; }
+  /* 找場次（依日期） */
+  .fchips { flex-wrap: wrap; margin-bottom: 12px; }
+  .fdays { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; background: #fff; border-radius: 16px; padding: 8px; margin-bottom: 10px; }
+  .fdays button { border: 0; background: none; border-radius: 12px; padding: 8px 0; min-height: 56px; display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--muted); font-family: inherit; }
+  .fdays button small { font-size: 12px; } .fdays button b { font-size: 17px; color: var(--charcoal); }
+  .fdays button i { width: 4px; height: 4px; border-radius: 50%; background: transparent; }
+  .fdays button.has i { background: var(--olive); }
+  .fdays button:not(.has) b { color: #A5A698; }
+  .fdays button.on { background: var(--olive); color: #fff; } .fdays button.on b { color: #fff; } .fdays button.on.has i { background: #fff; }
+  .fopen { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; color: var(--muted); margin: 0 2px 4px; }
+  .fopen input { width: 22px; height: 22px; accent-color: var(--olive); margin: 0; }
+  .frow { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; padding: 12px 16px; margin-bottom: 10px; border: 0; border-radius: 16px; background: #fff; color: var(--charcoal); text-align: left; font-family: inherit; }
+  .frow .ft { width: 58px; flex: none; display: flex; flex-direction: column; }
+  .frow .ft b { font-size: 19px; line-height: 1.2; font-variant-numeric: tabular-nums; } .frow small { font-size: 12.5px; color: var(--muted); }
+  .frow .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; } .frow .grow b { font-size: 15px; line-height: 1.35; }
+  .pill { flex: none; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 99px; background: var(--sunken); color: var(--muted); white-space: nowrap; }
+  .pill.ok { background: var(--sage); color: var(--olive-deep); } .pill.hot { background: var(--tint); color: var(--terracotta); }
+  /* 據點頁／單場：去掉舊的框線與左邊色條 */
+  .who-bar, .rulebox, .owebox, .spot { border: 0; border-radius: 16px; }
+  .who-bar { background: #fff; }
+  .rulebox { background: var(--sage); }
+  /* 電腦版（寬 900 以上）：分頁列移到上方、橫排 */
+  @media (min-width: 900px) {
+    .tabbar { top: 0; bottom: auto; justify-content: center; gap: 4px; box-shadow: 0 1px 0 var(--hair); padding: 8px 24px; }
+    .tabbar button { flex: 0 0 auto; flex-direction: row; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 12px; font-size: 15px; }
+    .tabbar button svg { width: 20px; height: 20px; }
+    .tabbar button.on { background: var(--sunken); color: var(--charcoal); }
+    body.has-tabs { padding-top: 60px; }
+    body.has-tabs main { padding-bottom: 40px; }
+    body.has-tabs #toast { bottom: 24px; }
+    header, main { max-width: 640px; }
+  }
+  /* 單場頁：收起據點分頁、說明收合、底部固定報名列 */
+  body.one #signupTabs, body.one #venueCal { display: none !important; }
+  .rulebox.folded .ln:nth-of-type(n+2) { display: none; }
+  .rulebox.folded .ln > div { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .fold-btn { border: 0; background: none; color: var(--olive-deep); font-weight: 700; font-size: 14px; min-height: 40px; padding: 0 2px; font-family: inherit; text-decoration: underline; }
+  button.act.proxied { display: none; }
+  .onebar { position: fixed; left: 0; right: 0; bottom: calc(var(--tbh, 64px) + env(safe-area-inset-bottom)); z-index: 30; display: flex; align-items: center; gap: 14px; padding: 10px 20px; background: #fff; box-shadow: 0 -1px 0 var(--hair); }
+  body:not(.has-tabs) .onebar { bottom: 0; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+  .onebar .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+  .onebar small { font-size: 12px; color: var(--muted); } .onebar b { font-size: 19px; }
+  .onebar button.primary { width: auto; min-width: 150px; margin: 0; }
+  body.one #viewSignup { padding-bottom: calc(var(--tbh, 64px) + 110px); }
+  @media (min-width: 900px) { .onebar { bottom: 0; justify-content: center; } .onebar .grow { flex: 0 0 470px; } body.one #viewSignup { padding-bottom: 110px; } }
+  /* 確認報名：底部固定列 */
+  .cfbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; align-items: center; gap: 14px; padding: 10px 20px calc(10px + env(safe-area-inset-bottom)); background: #fff; box-shadow: 0 -1px 0 var(--hair); }
+  .cfbar .grow { flex: 0 0 auto; display: flex; flex-direction: column; line-height: 1.3; min-width: 84px; }
+  .cfbar small { font-size: 12px; color: var(--muted); } .cfbar b { font-size: 19px; color: var(--terracotta); }
+  .cfbar button.primary { flex: 1; width: auto; margin: 0; }
+  #viewConfirm { padding-bottom: 130px; }
+  #viewConfirm .rulebox { margin: 12px 0 4px; }
+  @media (min-width: 900px) { .cfbar { justify-content: center; } .cfbar button.primary { flex: 0 0 360px; } }
+  /* 我的報名：更多動作、說明收合 */
+  .more-box { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--hair); }
+  #myCredit.clamp3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; position: relative; padding-bottom: 44px; }
+  #myCredit.clamp3 .fold-btn { position: absolute; left: 14px; bottom: 2px; }
+  /* 首頁：待付款、我的下一場 */
+  .hcard { display: flex; align-items: center; gap: 12px; width: 100%; padding: 16px 18px; margin-bottom: 10px; border: 0; border-radius: 20px; text-align: left; font-family: inherit; }
+  .hcard.owe { background: var(--tint); color: var(--terracotta); } .hcard.owe .grow { flex: 1; display: flex; flex-direction: column; } .hcard.owe b { font-size: 22px; } .hcard.owe small { font-size: 13px; font-weight: 700; }
+  .hcard.next { flex-direction: column; align-items: flex-start; gap: 2px; background: var(--olive); color: #fff; }
+  .hcard.next small { font-size: 13px; opacity: .9; font-weight: 700; } .hcard.next b { font-size: 20px; line-height: 1.35; } .hcard.next span { font-size: 14px; opacity: .95; } .hcard.next em { font-style: normal; font-size: 14px; font-weight: 700; margin-top: 8px; }
+  #homeAll { margin: 0 0 6px; }
+  /* 我的 */
+  .mehead { display: flex; align-items: center; gap: 14px; padding: 6px 4px 18px; }
+  .mehead .av { width: 56px; height: 56px; border-radius: 50%; background: var(--olive); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700; flex: none; }
+  .mehead .grow { display: flex; flex-direction: column; } .mehead b { font-size: 20px; } .mehead small { font-size: 14px; color: var(--muted); }
+  .meperk { font-size: 14px; color: var(--muted); margin-top: -4px; }
+  /* 據點頁的分頁：大項多（例：加了陪練）就換行，不左右滑 */
+  #signupTabs { display: flex; flex-wrap: wrap; gap: 2px; }
+  #signupTabs button { flex: 1 0 auto; min-width: 22%; }
 </style>
 </head>
 <body>
@@ -551,8 +668,9 @@
       <div class="hint">報名課程需要（開班、尾款與退款聯絡），會一併存到基本資料。</div>
     </div>
   </div>
-  <button class="primary" id="btnConfirm" type="button">確認送出</button>
   <button class="link" type="button" id="btnConfirmBack">返回修改</button>
+  <!-- 新版：送出按鈕固定在底部，旁邊是應繳金額 -->
+  <div class="cfbar"><span class="grow" id="cfBarInfo"><small>應繳</small><b id="cfBarSum"></b></span><button class="primary" id="btnConfirm" type="button">確認送出</button></div>
 </main>
 
 <!-- ============ v4.19：回報已付款（轉帳＋帳號末五碼） ============ -->
@@ -584,10 +702,22 @@
   <button class="link" type="button" id="btnPayBack">返回</button>
 </main>
 
+<!-- ============ 新版：我的（摘要；點了才進基本資料表單） ============ -->
+<main id="viewMe" class="hidden"><div id="meBox"></div></main>
+
+<!-- ============ 新版：首頁 ============ -->
+<main id="viewHome" class="hidden">
+  <div class="stale-note">顯示上次的資料，更新中…</div>
+  <div id="homeBox"></div>
+</main>
+
 <!-- ============ 報名：據點 → 時間 → 球面 ============ -->
 <main id="viewSignup" class="hidden">
   <!-- v4.11：① 地區 → ② 據點 → ③ 據點資訊＋期制課／專項課／球敘 -->
   <div class="stale-note">顯示上次的資料，名額更新中…</div>
+  <!-- 新版：找場次第一層 依日期｜依據點 -->
+  <div class="tabs mseg hidden" id="findSeg"><button type="button" data-fmode="date">依日期</button><button type="button" data-fmode="venue">依據點</button></div>
+  <div id="findBox"></div>
   <div class="crumbs" id="crumbs"></div>
   <div class="vcard hidden" id="venueCard"></div>
   <div class="tabs hidden" id="signupTabs">
@@ -600,10 +730,13 @@
   <div id="signupBanner" class="banner hidden"></div>
   <div id="venueCal"></div>
   <div id="signupList"></div>
+  <!-- 新版：單場頁底部固定的報名列（只有一個報名按鈕時才出現，按了等於按原本那一顆） -->
+  <div id="oneBar" class="onebar hidden"><span class="grow"><small id="oneBarSub"></small><b id="oneBarFee"></b></span><button class="primary" type="button" id="oneBarGo">報名</button></div>
 </main>
 
 <!-- ============ 我的報名 ============ -->
 <main id="viewMy" class="hidden">
+  <div class="tabs mseg" role="tablist"><button type="button" data-mseg="my" class="on">我的報名</button><button type="button" data-mseg="courses">我的課程</button></div>
   <div class="friend-strip hidden" id="friendStrip"><span>還沒加入官方帳號，付款期限與遞補通知會收不到</span><button type="button" class="btnAddFriend">加入</button></div>
   <div class="stale-note">顯示上次的資料，更新中…</div>
   <div id="myBanner" class="banner hidden"></div>
@@ -649,6 +782,7 @@
 
 <!-- ============ v3.8：我的課程（課表、剩餘堂數） ============ -->
 <main id="viewCourses" class="hidden">
+  <div class="tabs mseg" role="tablist"><button type="button" data-mseg="my">我的報名</button><button type="button" data-mseg="courses" class="on">我的課程</button></div>
   <div class="stale-note">顯示上次的資料，更新中…</div>
   <div id="crsBanner" class="banner hidden"></div>
   <div class="chips filter hidden" id="crsFilter"></div>
@@ -663,11 +797,11 @@
 </div>
 <!-- v3.10：分頁列（切換頁面不必回聊天室點選單；資料開頁時已帶齊） -->
 <nav id="tabbar" class="tabbar hidden">
-  <button type="button" data-tab="gathering">簽到</button>
-  <button type="button" data-tab="signup">報名</button>
-  <button type="button" data-tab="my">我的<wbr>報名</button>
-  <button type="button" data-tab="courses">我的<wbr>課程</button>
-  <button type="button" data-tab="profile">我的<wbr>資料</button>
+  <!-- 新版：四個分頁（首頁／找場次／我的報名／我的）。簽到與今日球敘從首頁進；我的課程在我的報名裡 -->
+  <button type="button" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>首頁</button>
+  <button type="button" data-tab="signup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>找場次</button>
+  <button type="button" data-tab="my"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg>我的報名</button>
+  <button type="button" data-tab="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>我的</button>
 </nav>
 <!-- v4.0：取消原因 -->
 <div id="whySheet" class="sheet hidden"><div class="box">
@@ -702,14 +836,14 @@ const OA_BASIC_ID = '@251nkmih';                   // v3：學員官方帳號的
 // 共用
 // ================================================================
 const $ = (id) => document.getElementById(id);
-const VIEWS = ['viewLoading', 'viewError', 'viewRelogin', 'viewDone', 'viewWelcome', 'viewProfile', 'viewSignup', 'viewMy', 'viewGathering', 'viewUnformed', 'viewCourses', 'viewCheckin', 'viewFamily', 'viewConfirm', 'viewPay'];
+const VIEWS = ['viewHome', 'viewMe', 'viewLoading', 'viewError', 'viewRelogin', 'viewDone', 'viewWelcome', 'viewProfile', 'viewSignup', 'viewMy', 'viewGathering', 'viewUnformed', 'viewCourses', 'viewCheckin', 'viewFamily', 'viewConfirm', 'viewPay'];
 const app = { idToken: '', params: {}, init: null, src: '', friend: null, view: '', mem: {}, prePage: null, optAt: 0 };
 
 // ================================================================
 // v4.35：開啟計時 — 手機端各段花多久（從網頁開始載入算起，毫秒），開完頁後在背景回報一次（不擋畫面）
 //   伺服器 init 回傳 perf＝1 才回報（指令碼屬性 PERF_LOG＝off 可關閉）；送出類動作（報名、取消…）也回報來回時間
 // ================================================================
-const APP_VER = '4.95';
+const APP_VER = '4.96';
 /*RULES:ruleOffsetCalc_ — Rules.gs 的原文，不要直接改這裡（改 功能\tools\shared\Rules.gs，測試會比對）*/
 function ruleOffsetCalc_(first, o) {
   const x = o || {};
@@ -818,10 +952,10 @@ function navOnShow(view, title) {
 window.addEventListener('popstate', () => {
   if (NAV.skip > 0) { NAV.skip -= 1; return; }
   if (NAV.stack.length < 2) return;
-  NAV.stack.pop();
+  const gone = NAV.stack.pop();
   const to = NAV.stack[NAV.stack.length - 1];
   NAV.popping = true;
-  try { show(to.view, to.title); } finally { NAV.popping = false; }
+  try { show(to.view, to.title); if (gone && gone.back) gone.back(); } finally { NAV.popping = false; } // 新版：同一個畫面裡的下一層（找場次 → 某一場）也能按返回
 });
 
 function show(view, title) {
@@ -1687,7 +1821,7 @@ const signupState = { tab: 'class', data: null, region: '', venue: '', time: '',
 
 /** v4.0：報名頁分頁（class 課程／single 專項課／gathering 球敘） */
 function tabOf(v) { return v === 'class' || v === 'single' ? v : 'all'; } // v4.31：預設「全部」（選單帶的 tab=gathering 也是）
-function signupTitle() { const v = signupState.venue && venueById(signupState.venue); return v ? v.name : '報名'; } // v4.11
+function signupTitle() { const v = signupState.venue && venueById(signupState.venue); return v ? v.name : '找場次'; } // v4.11
 function oneWho() { // 課程、專項課一次一位
   if (isCatTab(signupState.tab)) return !itemsAt(signupState.venue, signupState.tab).every((x) => x.kind === '球敘'); // v4.50：自訂分頁只有球敘才可複選
   return signupState.tab !== 'gathering';
@@ -2116,6 +2250,12 @@ function renderSignup() {
   if (signupState.venue && !venues.some((v) => v.id === signupState.venue)) { signupState.venue = ''; signupState.only = ''; }
   const regions = [];
   venues.forEach((v) => { const r = regionOfVenue(v); if (regions.indexOf(r) < 0) regions.push(r); });
+  // 新版：第一層先選「依日期／依據點」；依日期＝所有據點的場次照日期排
+  const seg = $('findSeg');
+  $('findBox').innerHTML = '';
+  seg.classList.toggle('hidden', !!signupState.venue || !venues.length);
+  seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.fmode === findMode()));
+  if (!signupState.venue && venues.length && findMode() === 'date') return renderFind(items);
   if (signupState.venue) signupState.region = regionOfVenue(venueById(signupState.venue));
   if (signupState.region && regions.indexOf(signupState.region) < 0) signupState.region = '';
   if (!signupState.venue && !signupState.region && regions.length === 1) signupState.region = regions[0];
@@ -2725,7 +2865,7 @@ function signupFail(r, it, ctx) {
     return openProfile('signup', { needPhone: true });
   }
   if (r.uncertain) return showDone('可能已送出', r.message, { icon: '!', wait: true, next: { label: '查看我的報名', fn: () => route('my') } });
-  if (app.view !== 'viewSignup') show('viewSignup');
+  if (app.view !== 'viewSignup') show('viewSignup', signupTitle()); // 新版：標題也換回來（原本會留著「確認報名」）
   return banner('signupBanner', r.message, true);
 }
 
@@ -4033,6 +4173,330 @@ function renderCheckin(r, venueId) {
 }
 
 // ================================================================
+// 新版：找場次（依日期）— 所有據點的場次照日期排；大項膠囊、日期列、只看有名額。點一筆＝進那個據點頁的那一場（沿用原本的報名流程）
+// ================================================================
+const FIND_KEY = 'pb2_find'; // 記住上次用依日期還是依據點
+const FIND_DAYS = 7;
+function findMode() { if (!signupState.fmode) { let v = ''; try { v = localStorage.getItem(FIND_KEY); } catch (e) { v = ''; } signupState.fmode = v === 'venue' ? 'venue' : 'date'; } return signupState.fmode; }
+function findTimeOf(it) { const w = splitWhen(it.timeLabel || it.when); const m = /(\d{1,2}:\d{2})/.exec(w.time || ''); return m ? m[1] : ''; }
+function findStatus(it) {
+  const mine = [myId()].concat(family().map((f) => f.id)).some((pid) => pid && mineOf(it, pid));
+  if (mine) return { text: '已報名', cls: 'ok', open: true };
+  if (kindOf(it) === 'gathering') {
+    const g = gatherSeats(it);
+    if (g.full) return { text: '額滿・可候補', cls: 'hot', open: false };
+    return { text: g.seats ? '剩 ' + Math.max(0, g.seats - g.count) + ' 位' : '可報名', cls: '', open: true };
+  }
+  const n = courseCount(it); const lim = it.limit || 0;
+  if (it.full || (lim && n >= lim)) return { text: '額滿', cls: 'hot', open: false };
+  return { text: lim ? '剩 ' + (lim - n) + ' 位' : '可報名', cls: '', open: true };
+}
+function findOpen(it) {
+  const title = signupTitle();
+  signupState.venue = it.venueId; signupState.only = it.id; signupState.tab = tabOfItem(it);
+  signupState.day = ''; signupState.calMonth = ''; signupState.vcOpen = false;
+  NAV.stack.push({ view: 'viewSignup', title: title, back: () => { signupState.venue = ''; signupState.only = ''; signupState.region = ''; renderSignup(); } });
+  try { history.pushState({ nav: NAV.stack.length }, ''); } catch (e) { /* 不能用瀏覽紀錄的環境：照舊 */ }
+  renderSignup();
+  window.scrollTo(0, 0);
+}
+function renderFind(items) {
+  const box = $('findBox');
+  const list = $('signupList');
+  $('crumbs').innerHTML = ''; $('venueCal').innerHTML = '';
+  ['venueCard', 'signupTabs', 'whoBar'].forEach((id) => $(id).classList.add('hidden'));
+  $('pageTitle').textContent = signupTitle();
+  // 大項膠囊：只列有場次的
+  const cats = [];
+  TAB_ORDER.concat(((signupState.data || {}).cats || []).map((c) => 'x:' + c.id)).forEach((k) => { if (items.some((it) => tabOfItem(it) === k)) cats.push(k); });
+  if (signupState.fcat && cats.indexOf(signupState.fcat) < 0) signupState.fcat = '';
+  const chip = (text, on, fn) => el('button', { type: 'button', class: 'chip' + (on ? ' on' : ''), text: text, onclick: fn });
+  const chips = el('div', { class: 'chips fchips' }, [chip('全部', !signupState.fcat, () => { signupState.fcat = ''; renderSignup(); })]
+    .concat(cats.map((k) => chip(tabLabel(k), signupState.fcat === k, () => { signupState.fcat = k; renderSignup(); }))));
+  if (cats.length > 1) box.appendChild(chips);
+  const pool = items.filter((it) => !signupState.fcat || tabOfItem(it) === signupState.fcat);
+  // 日期列：今天起 7 天＋之後
+  const t0 = todayKey().split('-').map(Number);
+  const keys = [];
+  for (let i = 0; i < FIND_DAYS; i++) { const d = new Date(t0[0], t0[1] - 1, t0[2] + i); keys.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')); }
+  const lastKey = keys[keys.length - 1];
+  const inDay = (it, k) => (k === 'later' ? dateOf(it) > lastKey : dateOf(it) === k);
+  const days = el('div', { class: 'fdays' }, keys.concat(['later']).map((k) => {
+    const has = pool.some((it) => inDay(it, k));
+    const dd = k === 'later' ? null : k.split('-').map(Number);
+    return el('button', { type: 'button', class: (signupState.fday === k ? 'on ' : '') + (has ? 'has' : ''), 'aria-pressed': signupState.fday === k ? 'true' : 'false',
+      onclick: () => { signupState.fday = signupState.fday === k ? '' : k; renderSignup(); } },
+    [el('small', { text: k === 'later' ? '之後' : k === keys[0] ? '今天' : WD_TEXT.charAt((new Date(dd[0], dd[1] - 1, dd[2]).getDay() + 6) % 7) }), el('b', { text: k === 'later' ? '›' : String(dd[2]) }), el('i')]);
+  }));
+  box.appendChild(days);
+  const openOnly = el('label', { class: 'fopen' }, [el('input', { type: 'checkbox' }), el('span', { text: '只看有名額' })]);
+  openOnly.firstChild.checked = !!signupState.fopen;
+  openOnly.firstChild.addEventListener('change', (ev) => { signupState.fopen = ev.target.checked; renderSignup(); });
+  box.appendChild(openOnly);
+  // 清單
+  let rows = pool.filter((it) => !signupState.fday || inDay(it, signupState.fday));
+  if (signupState.fopen) rows = rows.filter((it) => findStatus(it).open);
+  const dated = rows.filter((x) => dateOf(x)).sort((a, b) => (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0));
+  const undated = signupState.fday ? [] : rows.filter((x) => !dateOf(x));
+  if (!dated.length && !undated.length) {
+    list.appendChild(el('div', { class: 'empty', text: signupState.fday || signupState.fopen || signupState.fcat ? '這個條件沒有場次，換一天或取消篩選看看' : '目前沒有開放報名的課程或球敘。每月 25 日中午開放下個月的課表。' }));
+    return;
+  }
+  const row = (it) => {
+    const st = findStatus(it); const v = venueById(it.venueId) || {};
+    const kind = tabLabel(tabOfItem(it));
+    const name = kindOf(it) === 'gathering' ? (it.typeLabel || it.title) : (it.specName || it.title);
+    const fee = it.preopen ? '先付首堂 ' + money(it.firstFee) : it.fee ? money(it.fee) : '免費';
+    return el('button', { type: 'button', class: 'frow', onclick: () => findOpen(it) }, [
+      el('span', { class: 'ft' }, [el('b', { text: findTimeOf(it) || '—' }), el('small', { text: kind })]),
+      el('span', { class: 'grow' }, [el('b', { text: name }), el('small', { text: [v.name, fee].filter(Boolean).join('・') })]),
+      el('span', { class: 'pill ' + st.cls, text: st.text }),
+    ]);
+  };
+  let day = '';
+  dated.forEach((it) => {
+    const k = dateOf(it);
+    if (k !== day) { day = k; list.appendChild(el('h2', { class: 'sec', text: ymdText(k) + (k === keys[0] ? '・今天' : '') })); }
+    list.appendChild(row(it));
+  });
+  if (undated.length) {
+    list.appendChild(el('h2', { class: 'sec', text: '期制課（成班後通知開課日）' }));
+    undated.forEach((it) => list.appendChild(row(it)));
+  }
+}
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-fmode]');
+  if (!b || b.classList.contains('on')) return;
+  signupState.fmode = b.dataset.fmode; try { localStorage.setItem(FIND_KEY, signupState.fmode); } catch (e) { /* 無痕模式：略過 */ }
+  signupState.region = ''; signupState.fday = '';
+  renderSignup();
+});
+
+// ================================================================
+// 新版：單場頁（從找場次、據點頁或分享連結點進某一場）— 收起據點分頁、說明先一句再展開、主要按鈕固定在底部
+// ================================================================
+const ONE_GO = /^(報名|排候補|候補|填手機後報名|加入候補)/;
+function signupPolish() {
+  const one = !!(signupState.only && signupState.venue) && app.view !== 'viewLoading';
+  document.body.classList.toggle('one', one);
+  const bar = $('oneBar');
+  bar.classList.add('hidden');
+  const list = $('signupList');
+  // 說明框：超過兩點先收起來（標題和第一點照樣看得到）
+  signupState.ruleOpen = signupState.ruleOpen || {};
+  list.querySelectorAll('.rulebox').forEach((box, i) => foldBox(box, 3, signupState.ruleOpen, (signupState.only || signupState.tab) + ':' + i));
+  if (!one) return;
+  const it = allSignupItems().find((x) => x.id === signupState.only);
+  const gos = Array.prototype.filter.call(list.querySelectorAll('button.act:not(.share)'), (b) => ONE_GO.test(b.textContent.trim()));
+  if (!it || gos.length !== 1) return; // 多面球敘：每一面自己有按鈕，不放固定列
+  const go = gos[0];
+  go.classList.add('proxied');
+  $('oneBarSub').textContent = it.preopen ? '籌備中・先付首堂' : kindOf(it) === 'gathering' ? '每人' : '費用';
+  $('oneBarFee').textContent = it.preopen ? money(it.firstFee) : it.fee ? money(it.fee) : '免費';
+  const b = $('oneBarGo');
+  b.textContent = go.textContent.trim();
+  b.disabled = go.disabled;
+  b.onclick = () => go.click();
+  bar.classList.remove('hidden');
+}
+const renderSignupCore = renderSignup;
+renderSignup = function () { const r = renderSignupCore.apply(this, arguments); signupPolish(); return r; }; // eslint-disable-line no-func-assign
+
+/** 說明框收合：有 min 點以上才收；標題和第一點照樣看得到。mem＋key＝記住開合（重畫後不會自己收回去） */
+function foldBox(box, min, mem, key) {
+  const lns = box.querySelectorAll('.ln');
+  if (lns.length < min || box.querySelector('.fold-btn')) return null;
+  const btn = el('button', { type: 'button', class: 'fold-btn' });
+  const paint = () => { const open = !!mem[key]; box.classList.toggle('folded', !open); btn.textContent = open ? '收起' : '看全文（共 ' + lns.length + ' 點）'; btn.setAttribute('aria-expanded', open ? 'true' : 'false'); };
+  btn.addEventListener('click', () => { mem[key] = !mem[key]; paint(); });
+  box.appendChild(btn);
+  paint();
+  return { open: () => { mem[key] = true; paint(); } };
+}
+// ================================================================
+// 新版：確認報名 — 先看報名內容與金額；須知／規則移到「同意」那一格的正上方、先收合可點開（12/24：要勾同意的內容在同一頁看得到）；送出按鈕固定在底部
+// ================================================================
+let cfSumWatch = null;
+function confirmPolish() {
+  const list = $('cfList');
+  const agrees = Array.prototype.filter.call(list.querySelectorAll('label.cf-credit'), (l) => /同意/.test(l.textContent));
+  const mem = {};
+  const folds = [];
+  Array.prototype.forEach.call(list.querySelectorAll('.rulebox'), (box, i) => {
+    list.insertBefore(box, agrees[0] || null);
+    const f = foldBox(box, 2, mem, 'cf' + i);
+    if (f) folds.push(f);
+  });
+  // 應繳金額同步到底部固定列
+  const sum = list.querySelector('.sum');
+  const sync = () => { $('cfBarSum').textContent = sum ? sum.textContent : ''; $('cfBarInfo').classList.toggle('hidden', !sum); };
+  if (cfSumWatch) cfSumWatch.disconnect();
+  cfSumWatch = null;
+  if (sum && window.MutationObserver) { cfSumWatch = new MutationObserver(sync); cfSumWatch.observe(sum, { childList: true, characterData: true, subtree: true }); }
+  sync();
+  // 沒勾同意就送出：把內容打開、捲到那一格（原本的提示照樣出現）
+  const btn = $('btnConfirm');
+  const core = btn.onclick;
+  btn.onclick = function () {
+    const miss = agrees.find((l) => { const cb = l.querySelector('input[type=checkbox]'); return cb && !cb.checked; });
+    if (miss) { folds.forEach((f) => f.open()); miss.scrollIntoView({ block: 'center' }); }
+    return core ? core.apply(this, arguments) : undefined;
+  };
+}
+const openConfirmCore = openConfirm;
+openConfirm = function () { const r = openConfirmCore.apply(this, arguments); confirmPolish(); return r; }; // eslint-disable-line no-func-assign
+
+// ================================================================
+// 新版：我的報名 — 還沒付款的排前面；每張卡只留主要按鈕，其餘收進「更多」（在卡片裡展開）；抵用金／券／折扣碼的說明先收兩行
+// ================================================================
+function myPolish() {
+  myState.more = myState.more || {};
+  $('myList').querySelectorAll('.item > .foot').forEach((foot) => {
+    const wrap = foot.lastElementChild;
+    if (!wrap || wrap.querySelector('.more-btn')) return;
+    const btns = Array.prototype.filter.call(wrap.children, (b) => b.tagName === 'BUTTON');
+    const rest = btns.filter((b) => b.classList.contains('alt') || b.classList.contains('danger'));
+    if (btns.length < 3 || rest.length < 2) return;
+    const card = foot.parentElement;
+    const key = Array.prototype.slice.call(card.children, 0, 3).map((x) => x.textContent).join('|');
+    const box = el('div', { class: 'more-box' }, rest);
+    const btn = el('button', { type: 'button', class: 'act alt more-btn' });
+    const paint = () => { const open = !!myState.more[key]; box.classList.toggle('hidden', !open); btn.textContent = open ? '收起' : '更多'; btn.setAttribute('aria-expanded', open ? 'true' : 'false'); };
+    btn.addEventListener('click', () => { myState.more[key] = !myState.more[key]; paint(); });
+    wrap.appendChild(btn);
+    card.insertBefore(box, foot.nextSibling);
+    paint();
+  });
+  const cr = $('myCredit');
+  if (!cr.classList.contains('hidden') && cr.textContent.split('\n').length > 3) {
+    const t = el('button', { type: 'button', class: 'fold-btn' });
+    const paint = () => { cr.classList.toggle('clamp3', !myState.crOpen); t.textContent = myState.crOpen ? '收起' : '看全部說明'; };
+    t.addEventListener('click', () => { myState.crOpen = !myState.crOpen; paint(); });
+    cr.appendChild(el('br'));
+    cr.appendChild(t);
+    paint();
+  } else cr.classList.remove('clamp3');
+}
+const renderMyCore = renderMy;
+renderMy = function (d, stale) { // eslint-disable-line no-func-assign
+  let dd = d;
+  if (d && Array.isArray(d.items)) {
+    const owe = (it) => (it.status === '已報名' && it.due > it.paid ? 0 : 1);
+    dd = Object.assign({}, d, { items: d.items.map((it, i) => [it, i]).sort((a, b) => owe(a[0]) - owe(b[0]) || a[1] - b[1]).map((x) => x[0]) });
+  }
+  const r = renderMyCore.call(this, dd, stale);
+  myPolish();
+  return r;
+};
+
+// ================================================================
+// 新版：我的 — 名字、基本資料與家人、我的優惠（抵用金／券／折扣碼，用手機上已有的我的報名資料）、我的課程、加官方帳號
+// ================================================================
+const meState = { perk: false };
+function openMe() {
+  const box = $('meBox');
+  box.innerHTML = '';
+  const st = (app.init && app.init.student) || {};
+  const fam = family();
+  const my = (readPage('my') || {}).data || {};
+  const row = (title, sub, fn) => { const b = el('button', { type: 'button', class: 'hrow' }, [el('span', { class: 'grow' }, [el('b', { text: title }), el('small', { text: sub })]), el('span', { class: 'arrow', text: '›' })]); b.addEventListener('click', fn); return b; };
+  box.appendChild(el('div', { class: 'mehead' }, [el('span', { class: 'av', text: String(st.姓名 || '我').slice(0, 1) }), el('span', { class: 'grow' }, [el('b', { text: st.姓名 || '' }), el('small', { text: st.電話 || '還沒填手機' })])]));
+  if (app.friend === false) { const f = el('div', { class: 'friend-strip' }, [el('span', { text: '還沒加入官方帳號，付款期限與遞補通知會收不到' }), el('button', { type: 'button', text: '加入', onclick: addFriend })]); box.appendChild(f); }
+  box.appendChild(row(familyOn() ? '基本資料與家人' : '基本資料', familyOn() ? (fam.length ? '家人 ' + fam.length + ' 位：' + fam.map((f) => f.name).join('、') : '還沒有家人資料，可以幫家人一起報名') : '姓名、手機、程度、常去據點', () => openProfile('profile')));
+  // 我的優惠
+  const cps = my.coupons || []; const pms = my.promos || []; const credit = Number(my.credit) || 0;
+  const sum = [credit > 0 ? '抵用金 ' + money(credit) : '', cps.length ? '券 ' + cps.length + ' 張' : '', pms.length ? '折扣碼 ' + pms.length + ' 筆' : ''].filter(Boolean).join('・') || (my.promoOn ? '有折扣碼可以在報名時輸入' : '目前沒有抵用金或折價券');
+  const perk = row('我的優惠', sum, () => { meState.perk = !meState.perk; openMe(); });
+  perk.setAttribute('aria-expanded', meState.perk ? 'true' : 'false');
+  box.appendChild(perk);
+  if (meState.perk) {
+    const lines = [];
+    if (credit > 0) lines.push('課程抵用金餘額 ' + money(credit) + '：報名課程或球敘時自動折抵，不設到期日。');
+    cps.forEach((c) => lines.push('・' + (c.game ? '球敘券（免費一場球敘）' : '折價券 ' + money(c.face)) + (c.venue ? '｜' + c.venue + ' 球敘' : '') + (c.until ? '｜' + c.until + ' 到期' : '')));
+    if (my.promoOn) lines.push('折扣碼：報名時在確認畫面輸入、按「套用」，確認金額有折再送出。');
+    pms.forEach((x) => lines.push('・' + [x.code, x.name, x.when || x.used].filter(Boolean).join('｜')));
+    box.appendChild(el('div', { class: 'card meperk', style: 'white-space:pre-line', text: lines.join('\n') || '目前沒有抵用金、折價券或折扣碼。' }));
+  }
+  box.appendChild(row('我的課程', '課表・剩餘堂數・補課', () => goPage('courses')));
+  show('viewMe', '我的');
+}
+
+// ================================================================
+// 新版：首頁（不送請求，只用開頁時已經帶回來的資料）、我的報名／我的課程切換
+// ================================================================
+function homeHello() {
+  const h = new Date().getHours();
+  const name = ((app.init && app.init.student) || {}).姓名 || '';
+  return (h < 5 ? '晚安' : h < 11 ? '早安' : h < 18 ? '午安' : '晚安') + (name ? '，' + name : '');
+}
+function goPage(page) { app.params = { page: page, tab: signupState.tab || 'gathering' }; app.tabPicked = page; route(page); }
+function renderHome() {
+  const box = $('homeBox');
+  box.innerHTML = '';
+  const row = (title, sub, fn, hot) => {
+    const b = el('button', { type: 'button', class: 'hrow' + (hot ? ' hot' : '') }, [el('span', { class: 'grow' }, [el('b', { text: title }), el('small', { text: sub })]), el('span', { class: 'arrow', text: '›' })]);
+    b.addEventListener('click', fn);
+    return b;
+  };
+  // 只用手機上已有的資料（開頁時一起帶回來的我的報名、報名選項），不另外送請求；沒有就不顯示那一區
+  const my = (readPage('my') || {}).data || null;
+  const opt = signupState.data || readOptionsCache() || null;
+  const now = todayKey() + String(new Date().getHours()).padStart(2, '0') + ':' + String(new Date().getMinutes()).padStart(2, '0');
+  // 1. 待付款（有才出現）
+  const owing = my ? owingOf(my) : [];
+  if (owing.length) {
+    const sum = owing.reduce((a, it) => a + payOwe(it), 0);
+    const go = el('button', { type: 'button', class: 'act', text: '回報付款', onclick: () => openPay(null, my) });
+    box.appendChild(el('div', { class: 'hcard owe', id: 'homeOwe' }, [el('span', { class: 'grow' }, [el('small', { text: '待付款・' + owing.length + ' 筆' }), el('b', { text: money(sum) })]), go]));
+  }
+  // 2. 我的下一場
+  const next = my ? (my.items || []).filter((it) => it.status !== '候補' && it.sortKey && it.sortKey.slice(0, 10) + '99' >= now.slice(0, 10) + '00' && (it.sortKey >= now || it.sortKey.slice(0, 10) === now.slice(0, 10))).sort((a, b) => (a.sortKey < b.sortKey ? -1 : 1))[0] : null;
+  if (next) {
+    const today = next.sortKey.slice(0, 10) === now.slice(0, 10);
+    const who = next.who && !next.who.self ? '【' + next.who.name + '】' : '';
+    box.appendChild(el('button', { type: 'button', class: 'hcard next', id: 'homeNext', onclick: () => goPage(today && next.kind === '球敘' ? 'gathering' : 'my') }, [
+      el('small', { text: today ? '我的下一場・今天' : '我的下一場' }),
+      el('b', { text: who + next.when }),
+      el('span', { text: [next.title, next.venue, next.courtName].filter(Boolean).join('・') }),
+      el('em', { text: today && next.kind === '球敘' ? '簽到・看名單 ›' : '看我的報名 ›' }),
+    ]));
+  }
+  // 3. 這週還能報（最多三筆）
+  if (opt) {
+    const t0 = todayKey().split('-').map(Number);
+    const d7 = new Date(t0[0], t0[1] - 1, t0[2] + 6);
+    const last = d7.getFullYear() + '-' + String(d7.getMonth() + 1).padStart(2, '0') + '-' + String(d7.getDate()).padStart(2, '0');
+    const vname = (id) => ((opt.venues || []).find((v) => v.id === id) || {}).name || '';
+    const open = (opt.classes || []).concat(opt.gatherings || [])
+      .filter((it) => dateOf(it) && dateOf(it) <= last && (it.sortKey || '') >= now && findStatus(it).text !== '已報名' && findStatus(it).open)
+      .sort((a, b) => (a.sortKey < b.sortKey ? -1 : 1)).slice(0, 3);
+    if (open.length) {
+      box.appendChild(el('h2', { class: 'sec', text: '這週還能報' }));
+      open.forEach((it) => box.appendChild(el('button', { type: 'button', class: 'frow', onclick: () => { app.params = { type: it.kind === '球敘' ? 'game' : 'class', id: it.id }; openTarget(app.params.type, it.id); } }, [
+        el('span', { class: 'ft' }, [el('b', { text: findTimeOf(it) || '—' }), el('small', { text: ymdText(dateOf(it)).replace(/（.*/, '') })]),
+        el('span', { class: 'grow' }, [el('b', { text: it.kind === '球敘' ? (it.typeLabel || it.title) : (it.specName || it.title) }), el('small', { text: [vname(it.venueId), it.fee ? money(it.fee) : '免費'].filter(Boolean).join('・') })]),
+        el('span', { class: 'pill', text: findStatus(it).text }),
+      ])));
+      box.appendChild(el('button', { type: 'button', class: 'link', id: 'homeAll', text: '看全部場次 ›', onclick: () => goPage('signup') }));
+    }
+  }
+  // 4. 不在底部分頁裡的入口
+  box.appendChild(el('h2', { class: 'sec', text: '其他' }));
+  box.appendChild(row('今天簽到', '簽到・今日球敘名單與輪轉', () => goPage('gathering'), !next && !owing.length));
+  box.appendChild(row('我的課程', '課表・剩餘堂數・補課', () => goPage('courses')));
+  if (!next && !owing.length && !opt) box.appendChild(row('找場次報名', '球敘・課程，依據點或日期找', () => goPage('signup')));
+}
+function openHome() { renderHome(); show('viewHome', homeHello()); }
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-mseg]');
+  if (!b || b.classList.contains('on')) return;
+  const top = NAV.stack[NAV.stack.length - 1]; // 兩個是同一層：切換不多一層返回
+  if (top && (top.view === 'viewMy' || top.view === 'viewCourses')) top.view = b.dataset.mseg === 'my' ? 'viewMy' : 'viewCourses';
+  if (app.booting) { if (!earlyRender(b.dataset.mseg)) return; app.tabPicked = b.dataset.mseg; app.params = { page: b.dataset.mseg }; return; }
+  goPage(b.dataset.mseg);
+});
+
+// ================================================================
 // 啟動
 // ================================================================
 function readParams() {
@@ -4053,6 +4517,8 @@ function route(page) {
   if (!app.init.student && page !== 'profile') return openProfile(page);
   // v3：深層連結（社群貼文）
   if (!page && app.params.type && app.params.id) return openTarget(app.params.type, app.params.id);
+  if (page === 'home') return openHome(); // 新版：首頁
+  if (page === 'profile' && app.init.student) return openMe(); // 新版：「我的」先看摘要；還沒建檔的人照舊直接填基本資料
   if (page === 'signup') return openSignup(app.params.tab);
   if (page === 'my') return openMy();
   if (page === 'leave') return openMy(); // v3.8：請假併入我的報名（舊連結）
@@ -4073,7 +4539,7 @@ const TOKEN_KEY = 'pb_tok310';   // { token, exp, sub }
 const SUB_KEY = 'pb_sub310';     // 上次的 LINE userId（快取鍵用）
 const BOOT_KEY = 'pb_boot310_';  // + userId：上次 init 的共用資料（學員、程度、據點、家人…）
 const BOOT_MAX_MS = 7 * 864e5;
-const TAB_VIEWS = { viewGathering: 'gathering', viewSignup: 'signup', viewMy: 'my', viewCourses: 'courses', viewProfile: 'profile' };
+const TAB_VIEWS = { viewMe: 'profile', viewHome: 'home', viewGathering: 'home', viewSignup: 'signup', viewMy: 'my', viewCourses: 'my', viewProfile: 'profile' }; // 新版：四個分頁；簽到／今日球敘算首頁，我的課程算我的報名
 
 /** v4.9：預熱請求（不帶身分、不等回應）；page／withOptions 要和 init 送的一致，伺服器才知道要讀哪些表 */
 const INIT_PAGES = ['my', 'leave', 'courses', 'gathering', 'unformed', 'checkin'];
@@ -4154,7 +4620,8 @@ $('tabbar').addEventListener('click', (ev) => {
   const b = ev.target.closest('button[data-tab]');
   if (!b) return;
   const tab = b.dataset.tab;
-  if (tab === app.tab && tab !== 'gathering') return window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (tab === app.tab && app.view !== 'viewGathering' && app.view !== 'viewCourses') return window.scrollTo({ top: 0, behavior: 'smooth' }); // 新版：在簽到／我的課程時按所屬分頁＝回到那個分頁的第一頁
+  app.tabPicked = tab;
   app.params = { page: tab, tab: signupState.tab || 'gathering' }; // 分頁切換不帶深層連結參數
   NAV.tabClick = true; // v4.82：分頁切換＝換最外層，按返回會離開
   if (app.booting) {
@@ -4179,7 +4646,8 @@ function earlyRender(page) {
       show('viewSignup', signupTitle());
       return true;
     }
-    if (page === 'profile') { openProfile('profile'); return true; }
+    if (page === 'profile') { if (app.init && app.init.student) openMe(); else openProfile('profile'); return true; }
+    if (page === 'home') { openHome(); return true; } // 新版：首頁用手機上已有的資料畫，不送請求
     const def = { my: ['my', renderMy], leave: ['my', renderMy], courses: ['courses', renderCourses], gathering: ['g:today', renderGatheringPage] }[page];
     if (!def) return false;
     const c = readPage(def[0]);
@@ -4403,11 +4871,12 @@ async function main() {
     setBooting(false);
     if (deep) lsDel(RESUME_KEY); // v4.88：已經回到那一場，只用一次
     app.init.isNew = false; // 歡迎畫面之後就是一般學員（顯示分頁列）
-    if (app.tab && app.tab !== startTab) { app.params = { page: app.tab, tab: signupState.tab || 'gathering' }; return route(app.tab); } // 開頁後已用分頁列換到別頁
+    if (app.tabPicked || (app.tab && app.tab !== startTab)) { const tp = app.tabPicked || app.tab; app.params = { page: tp, tab: signupState.tab || 'gathering' }; return route(tp); } // 開頁後已用分頁列換到別頁
     if (drawn && wantsOptions && d.options && !isNew) {
       // 已顯示上次資料：換成最新資料，保留使用者目前停留的步驟
       if (app.view === 'viewLoading') show('viewSignup', signupTitle()); // v4.88：等太久先請他登入，後來 LINE 有回應
       setStale(false);
+      syncTabbar(app.view); // 新版：第一次開（先畫公開快照）時底部分頁也要出現；原本要等換頁才會出現
       if (deep && !signupState.only) return applyTarget(app.params.type, app.params.id, d.options);
       signupState.data = d.options;
       return renderSignup();
