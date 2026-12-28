@@ -843,7 +843,7 @@ const app = { idToken: '', params: {}, init: null, src: '', friend: null, view: 
 // v4.35：開啟計時 — 手機端各段花多久（從網頁開始載入算起，毫秒），開完頁後在背景回報一次（不擋畫面）
 //   伺服器 init 回傳 perf＝1 才回報（指令碼屬性 PERF_LOG＝off 可關閉）；送出類動作（報名、取消…）也回報來回時間
 // ================================================================
-const APP_VER = '4.100';
+const APP_VER = '4.101';
 /*RULES:ruleOffsetCalc_ — Rules.gs 的原文，不要直接改這裡（改 功能\tools\shared\Rules.gs，測試會比對）*/
 function ruleOffsetCalc_(first, o) {
   const x = o || {};
@@ -1134,7 +1134,7 @@ function noticeBox(n) {
 }
 /** 專項課上課方式說明（報名頁上方、確認頁共用） */
 // v4.70：畫面上講到規則的數字（幾小時前、幾天內）都由後端從規則帶來；這裡的值只在還沒收到時暫用
-let RL = { days: 3, time: '12:00', payRelease: 6, paidCancel: 24, leaveOn: true, leaveHours: 24, makeupDays: 60, autoDays: 3, periodLeave: 8 };
+let RL = { days: 3, time: '12:00', payRelease: 6, payReleaseText: '超過付款期限', paidCancel: 24, leaveOn: true, leaveHours: 24, makeupDays: 60, autoDays: 3, periodLeave: 8 };
 function setRL(o) { if (o) Object.keys(RL).forEach((k) => { if (o[k] !== undefined && o[k] !== null) RL[k] = o[k]; }); }
 function singleRuleLines(rule, credit) {
   setRL(rule);
@@ -3001,7 +3001,7 @@ function openConfirm(it, court, payload, pv) {
       return { lab: lab, cash: cash };
     };
     const boxes = [
-      opt(false, '線上轉帳', '報名後依付款期限轉帳；開始前 ' + RL.payRelease + ' 小時仍未付，名額會取消。'),
+      opt(false, '線上轉帳', '報名後依付款期限轉帳；' + RL.payReleaseText + '仍未付，名額會取消。'),
       opt(true, '現場付現金', '當天把費用交給場主。名額直接保留，不會因未付款被取消。'),
     ];
     payBox = el('div', { class: 'pay-opts', id: 'cfPayBox' }, [el('div', { style: 'font-weight:700', text: '付款方式' })].concat(boxes.map((b) => b.lab)).concat([el('div', { class: 'note warn', text: '選現場付現金，不能來請在開始前到「我的報名」取消，把名額讓給其他球友。' })]));
@@ -3073,8 +3073,12 @@ function openConfirm(it, court, payload, pv) {
 }
 
 /** v3.9：名額保留期限說明（球敘開始／課程第一堂前 6 小時） */
-function releaseText(rel) {
+function releaseText(rel, dl) {
+  if (rel && dl && rel === dl) return '\n超過付款期限仍未付款（也沒有回報），名額會自動取消。'; // v4.101：取消時間就是付款期限
   return rel ? '\n' + rel + ' 前仍未完成付款，名額將取消。' : '';
+}
+function releaseShort(it) {
+  return !it.release ? '' : it.release === it.deadline ? '；逾期仍未付款（也沒有回報），名額會自動取消' : '；' + it.release + ' 前仍未付款，名額將取消';
 }
 
 function signupDone(it, court, d) {
@@ -3115,7 +3119,7 @@ function signupDone(it, court, d) {
     if (x.amount > 0 && x.cash) lines.push('', '付款：現場付現金 ' + money(x.amount), '當天請把現金交給場主（建議準備零錢）。名額已保留，不需要轉帳。'); // v4.52
     else if (x.amount > 0) {
       lines.push('');
-      lines.push((x.kind === '首堂' ? '首堂費用 ' : '應繳 ') + money(x.amount) + (x.deadline ? '，請於 ' + x.deadline + ' 前完成付款。' : '。') + releaseText(x.release));
+      lines.push((x.kind === '首堂' ? '首堂費用 ' : '應繳 ') + money(x.amount) + (x.deadline ? '，請於 ' + x.deadline + ' 前完成付款。' : '。') + releaseText(x.release, x.deadline));
       if (app.init.paymentInfo) lines.push(app.init.paymentInfo);
       if (payFn) lines.push('', '轉帳後請按下方「我已轉帳・回報付款」填帳號末五碼。沒有回報，系統會當作還沒付款。'); // v4.74
       if (x.kind === '首堂') lines.push('成班後會再通知開課日期與尾款。');
@@ -3156,7 +3160,7 @@ function signupDone(it, court, d) {
   if (total > 0 && d.cash) lines.push('', '合計 ' + money(total) + '：現場付現金，當天交給場主。'); // v4.52
   else if (total > 0) {
     lines.push('');
-    lines.push('合計應繳 ' + money(total) + (deadline ? '，請於 ' + deadline + ' 前完成付款。' : '。') + releaseText(release));
+    lines.push('合計應繳 ' + money(total) + (deadline ? '，請於 ' + deadline + ' 前完成付款。' : '。') + releaseText(release, deadline));
     if (app.init.paymentInfo) lines.push(app.init.paymentInfo);
     if (payFn) lines.push('', '轉帳後請按下方「我已轉帳・回報付款」填帳號末五碼。沒有回報，系統會當作還沒付款。'); // v4.74
   }
@@ -3439,7 +3443,7 @@ function myCard(it, hours) {
     ? (it.status === '候補' ? spotBox('🎾', '候補球面：' + it.courtName, '遞補後在這一面', true) : spotBox('🎾', '你的球面：' + it.courtName, '當天到場請到這一面'))
     : spotBox('📍', '上課場地：' + it.courtName, '', true);
   let extra = null;
-  if (it.deadline && payWarn) extra = el('div', { class: 'note warn', style: 'margin-top:4px', text: '付款期限 ' + it.deadline + (it.release ? '；' + it.release + ' 前仍未付款，名額將取消' : '') });
+  if (it.deadline && payWarn) extra = el('div', { class: 'note warn', style: 'margin-top:4px', text: '付款期限 ' + it.deadline + releaseShort(it) });
   if (it.status === '保留中') extra = el('div', { class: 'note', style: 'margin-top:4px', text: '這一期未成班。' + (it.choice === '順延' ? '目前選擇：順延（同據點下一期開班時通知你）' : it.choice ? '目前選擇：' + it.choice : '尚未選擇（預設順延）') });
   if (it.classStatus === '籌備中' && it.status === '已報名') extra = el('div', { class: 'note', style: 'margin-top:4px', text: '滿 ' + it.minSize + ' 人（已付首堂）成班，成班確認後通知開課日期與尾款。' });
   // v4.0：專項課
@@ -3447,7 +3451,7 @@ function myCard(it, hours) {
     const t = it.formed ? '已成班。成班後不能取消、不退費' + (RL.leaveOn ? '；上課前 ' + RL.leaveHours + ' 小時以前可請假，保留一次補課。' : '。')
       : '目前已付 ' + (it.paidCount || 0) + '／' + it.minSize + ' 人' + (it.need > 0 ? '（還差 ' + it.need + ' 人）' : '') + '；' + (it.decideText || '上課前 ' + RL.days + ' 天') + ' 決定是否開課。';
     extra = el('div', { class: 'note', style: 'margin-top:4px;white-space:pre-line', text: t + (it.coachName ? '\n教練 ' + it.coachName : '') + (it.canCancel && it.cancelNote ? '\n' + it.cancelNote + '。' : '') });
-    if (payWarn && it.deadline) extra.appendChild(el('div', { class: 'note warn', text: '付款期限 ' + it.deadline + (it.release ? '；' + it.release + ' 前仍未付款，名額將取消' : '') }));
+    if (payWarn && it.deadline) extra.appendChild(el('div', { class: 'note warn', text: '付款期限 ' + it.deadline + releaseShort(it) }));
   }
   if (it.single && it.status === '保留中') extra = el('div', { class: 'note', style: 'margin-top:4px', text: '這一堂未成班。' + (it.choice ? '目前選擇：' + it.choice : '尚未選擇（' + RL.autoDays + ' 天內未選擇會自動轉為課程抵用金）') });
   if (it.cash && it.status !== '保留中' && it.due > it.paid) extra = el('div', { class: 'cash-note', text: it.status === '候補' ? '付款方式：現場付現金（遞補後當天交給場主）' : '💵 現場付現金 ' + money(it.due - it.paid) + '・當天交給場主' }); // v4.52
